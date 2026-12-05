@@ -110,3 +110,16 @@ export const Icone = ({ nom, taille = 16 }) => (
     {TRACES[nom].map((d, i) => <path key={i} d={d} />)}
   </svg>
 );
+
+// Champ mot de passe avec bouton Afficher / Masquer.
+export function ChampMotDePasse({ id, value, onChange, autoComplete, minLength, required = true }) {
+  const [vu, setVu] = useState(false);
+  return (
+    <div className="pw-wrap">
+      <input id={id} type={vu ? "text" : "password"} autoComplete={autoComplete} minLength={minLength} required={required} value={value} onChange={onChange} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+      <button type="button" className="pw-oeil" onClick={() => setVu((v) => !v)} aria-label={vu ? "Masquer le mot de passe" : "Afficher le mot de passe"} aria-pressed={vu}>
+        {vu ? "Masquer" : "Afficher"}
+      </button>
+    </div>
+  );
+}

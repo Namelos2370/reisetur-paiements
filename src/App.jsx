@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { sb, q } from "./supabase.js";
 import { friendly } from "./utils.js";
-import { ToastProvider, useAction, useToast } from "./components/ui.jsx";
+import { ChampMotDePasse, ToastProvider, useAction, useToast } from "./components/ui.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Encaisser from "./pages/Encaisser.jsx";
 import Etudiants from "./pages/Etudiants.jsx";
@@ -58,7 +58,7 @@ function Login({ message, onDone }) {
         <label htmlFor="em">Email</label>
         <input id="em" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <label htmlFor="pw">Mot de passe</label>
-        <input id="pw" type="password" autoComplete="current-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <ChampMotDePasse id="pw" autoComplete="current-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
         <button className="primary block" disabled={busy}>Se connecter</button>
       </form>
       <p className="muted" style={{ fontSize: ".9rem" }}>Accès réservé à l'administration du centre.</p>

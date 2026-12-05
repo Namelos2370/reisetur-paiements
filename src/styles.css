@@ -262,3 +262,9 @@ a.sit-lien { background: #fff; border: 1px solid var(--line); border-radius: 10p
 :root[data-sit-theme="sombre"] .pf-seg button { background: transparent; border: 0; color: var(--muted); }
 :root[data-sit-theme="sombre"] .pf-seg button.on { background: var(--brand); color: #0e1522; }
 :root[data-sit-theme="sombre"] .sit-out { background: rgba(255,255,255,.12); color: #fff; }
+
+/* Champ mot de passe : bouton Afficher / Masquer */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 96px; }
+.pw-oeil { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: auto; min-height: 0; padding: 7px 12px; font-size: .85rem; font-weight: 600; background: #eef2fb; color: var(--brand-2, #1e3a8a); border: 1px solid #c5cddc; border-radius: 8px; cursor: pointer; }
+.pw-oeil:hover { background: #e1e8f8; }

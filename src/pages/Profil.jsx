@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { sb, q } from "../supabase.js";
 import { appliquerEcole } from "../config.js";
-import { Loading, useAction, useLoad, useToast } from "../components/ui.jsx";
+import { Loading, ChampMotDePasse, useAction, useLoad, useToast } from "../components/ui.jsx";
 
 function Compte({ user }) {
   const notify = useToast();
@@ -55,8 +55,8 @@ function MotDePasse() {
     <form className="card" onSubmit={submit}>
       <h3 style={{ marginTop: 0 }}>Mot de passe</h3>
       <div className="row">
-        <div><label htmlFor="p1">Nouveau mot de passe</label><input id="p1" type="password" autoComplete="new-password" minLength={8} required value={p1} onChange={(e) => setP1(e.target.value)} /></div>
-        <div><label htmlFor="p2">Confirmer</label><input id="p2" type="password" autoComplete="new-password" minLength={8} required value={p2} onChange={(e) => setP2(e.target.value)} /></div>
+        <div><label htmlFor="p1">Nouveau mot de passe</label><ChampMotDePasse id="p1" autoComplete="new-password" minLength={8} value={p1} onChange={(e) => setP1(e.target.value)} /></div>
+        <div><label htmlFor="p2">Confirmer</label><ChampMotDePasse id="p2" autoComplete="new-password" minLength={8} value={p2} onChange={(e) => setP2(e.target.value)} /></div>
       </div>
       <button className="primary" style={{ marginTop: 16 }} disabled={busy}>Changer le mot de passe</button>
     </form>
