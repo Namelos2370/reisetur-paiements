@@ -33,6 +33,7 @@ export const GLOBAL = {
 
 export function friendly(e) {
   const m = e?.message || String(e);
+  if (/valid JavaScript MIME type|dynamically imported module|Importing a module script failed/i.test(m)) return "Le site vient d'être mis à jour : recharge la page (tire l'écran vers le bas ou ferme et rouvre) puis réessaie.";
   if (e?.code === "23505") {
     if (m.includes("numero_recu")) return "Ce numéro de reçu existe déjà.";
     if (m.includes("reference_banque")) return "Cette référence bancaire a déjà été validée.";
