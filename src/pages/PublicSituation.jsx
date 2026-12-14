@@ -365,6 +365,14 @@ export default function PublicSituation() {
               </section>
             )}
 
+            {res.reste > 0 && (
+              <section className="sit-annonce sit-repasser">
+                <b>⚠️ Règle ta situation financière</b>
+                <p>Il te reste {fcfa(res.reste)} à régler. Un étudiant dont la situation n'est pas réglée peut être suspendu des cours. Rapproche-toi de l'administration pour régulariser, et ramène ton reçu de versement à l'école.</p>
+                <button className="small" onClick={() => aller("paiements")}>Voir mes frais</button>
+              </section>
+            )}
+
             {pushPossible() && pushEtat === "inactif" && bandeauPush && (
               <section className="sit-annonce">
                 <b>🔔 Reçois les annonces du centre sur ton téléphone</b>
