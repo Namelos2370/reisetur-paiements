@@ -74,11 +74,11 @@ function PasserNiveau({ etudiant, onClose, onDone }) {
           <h3>Scolarité {niveau} (2 tranches)</h3>
           {!tarif?.scolarite_t1 && <p className="muted">Aucun tarif défini pour {niveau} : saisis-le ici (ou dans Mon profil → Tarifs).</p>}
           <div className="row">
-            <div><label htmlFor="pn-m1">Tranche 1 — montant (FCFA)</label><input id="pn-m1" type="number" min="1" required value={m1} onChange={(e) => setF((s) => ({ ...s, m1: e.target.value }))} /></div>
+            <div><label htmlFor="pn-m1">Tranche 1 — montant (FCFA)</label><input id="pn-m1" type="number" min="0" required value={m1} onChange={(e) => setF((s) => ({ ...s, m1: e.target.value }))} /></div>
             <div><label htmlFor="pn-d1">Tranche 1 — date limite</label><input id="pn-d1" type="date" required value={f.d1} onChange={(e) => setF((s) => ({ ...s, d1: e.target.value }))} /></div>
           </div>
           <div className="row">
-            <div><label htmlFor="pn-m2">Tranche 2 — montant (FCFA)</label><input id="pn-m2" type="number" min="1" required value={m2} onChange={(e) => setF((s) => ({ ...s, m2: e.target.value }))} /></div>
+            <div><label htmlFor="pn-m2">Tranche 2 — montant (FCFA)</label><input id="pn-m2" type="number" min="0" required value={m2} onChange={(e) => setF((s) => ({ ...s, m2: e.target.value }))} /></div>
             <div><label htmlFor="pn-d2">Tranche 2 — date limite</label><input id="pn-d2" type="date" required value={f.d2} onChange={(e) => setF((s) => ({ ...s, d2: e.target.value }))} /></div>
           </div>
           <button className="primary block" disabled={busy}>Confirmer le passage en {niveau}</button>
@@ -183,11 +183,11 @@ function NouveauxFrais({ etudiantId, niveau, onCreated }) {
       <label htmlFor="f-debut">Début des cours <span className="muted">(remplit les échéances : T1 au début, T2 deux semaines après)</span></label>
       <input id="f-debut" type="date" value={debut} onChange={onDebut} />
       <div className="row">
-        <div><label htmlFor="f-m1">{f.type === "rattrapage" ? "Montant du rattrapage (FCFA)" : "Tranche 1 — montant (FCFA)"}</label><input id="f-m1" type="number" min="1" required value={f.m1} onChange={set("m1")} /></div>
+        <div><label htmlFor="f-m1">{f.type === "rattrapage" ? "Montant du rattrapage (FCFA)" : "Tranche 1 — montant (FCFA)"}</label><input id="f-m1" type="number" min="0" required value={f.m1} onChange={set("m1")} /></div>
         <div><label htmlFor="f-d1">{f.type === "rattrapage" ? "Date limite" : "Tranche 1 — date limite"}</label><input id="f-d1" type="date" required value={f.d1} onChange={set("d1")} /></div>
       </div>
       {f.type !== "rattrapage" && <div className="row">
-        <div><label htmlFor="f-m2">Tranche 2 — montant (FCFA)</label><input id="f-m2" type="number" min="1" required={f.type !== "rattrapage"} value={f.m2} onChange={set("m2")} /></div>
+        <div><label htmlFor="f-m2">Tranche 2 — montant (FCFA)</label><input id="f-m2" type="number" min="0" required={f.type !== "rattrapage"} value={f.m2} onChange={set("m2")} /></div>
         <div><label htmlFor="f-d2">Tranche 2 — date limite</label><input id="f-d2" type="date" required={f.type !== "rattrapage"} value={f.d2} onChange={set("d2")} /></div>
       </div>}
       <button className="primary" style={{ marginTop: 16 }} disabled={busy}>Créer les frais</button>
@@ -397,7 +397,7 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
       await q(sb.from("tranches").update({ montant_du: montant, date_limite: tr.date }).eq("id", tr.id));
       // le total des frais reste égal à la somme de ses tranches
       const somme = (await q(sb.from("tranches").select("montant_du").eq("frais_id", tr.frais_id))).reduce((a, x) => a + x.montant_du, 0);
-      if (somme > 0) await q(sb.from("frais").update({ montant_total: somme }).eq("id", tr.frais_id));
+      if (somme >= 0) await q(sb.from("frais").update({ montant_total: somme }).eq("id", tr.frais_id));
       setTr(null);
       notify("Tranche modifiée.");
       refresh();
