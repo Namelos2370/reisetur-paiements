@@ -39,7 +39,7 @@ export async function telechargerRecu(encaissementId) {
 export async function chargerRelances() {
   const [etus, trs, rap] = await Promise.all([
     q(sb.from("etudiants").select("*").order("nom")),
-    q(sb.from("v_tranches").select("*").gt("solde", 0)),
+    q(sb.from("v_tranches").select("*").gt("solde", 0).eq("suspendu", false)),
     // historique des rappels (ignoré tant que la table n'existe pas)
     sb.from("rappels").select("etudiant_id, canal, created_at").order("created_at", { ascending: false }).limit(2000).then((r) => r.data || []),
   ]);

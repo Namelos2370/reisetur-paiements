@@ -35,10 +35,10 @@ export default function Dashboard({ onValider, onGo }) {
   const st = useLoad(async () => {
     const [d, retards, encs, trs, frais, etus, sauv] = await Promise.all([
       q(sb.rpc("tableau_de_bord")),
-      q(sb.from("v_tranches").select("*").eq("statut", "en_retard").order("date_limite")),
+      q(sb.from("v_tranches").select("*").eq("statut", "en_retard").eq("suspendu", false).order("date_limite")),
       q(sb.from("encaissements").select("tranche_id, montant, date_paiement, mode_paiement, numero_recu").eq("statut", "valide").order("date_paiement", { ascending: false })).catch(() => []),
       q(sb.from("v_tranches").select("id, etudiant_nom, type, numero")),
-      q(sb.from("v_frais").select("etudiant_id, classe, montant_total, paye, solde, a_valider")),
+      q(sb.from("v_frais").select("etudiant_id, classe, montant_total, paye, solde, a_valider").eq("suspendu", false)),
       q(sb.from("etudiants").select("id, classe")),
       sb.from("sauvegardes").select("created_at").order("created_at", { ascending: false }).limit(1).then((r) => r.data?.[0]?.created_at || null),
     ]);

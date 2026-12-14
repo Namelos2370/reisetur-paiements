@@ -23,8 +23,8 @@ const nomFeuille = (s, used) => {
 // ---------- Données ----------
 async function chargerBase() {
   const [etus, trs] = await Promise.all([
-    q(sb.from("etudiants").select("*").order("nom")),
-    q(sb.from("v_tranches").select("*")),
+    q(sb.from("etudiants").select("*").eq("suspendu", false).order("nom")),
+    q(sb.from("v_tranches").select("*").eq("suspendu", false)),
   ]);
   const by = {};
   trs.forEach((t) => (by[t.etudiant_id] ||= []).push(t));

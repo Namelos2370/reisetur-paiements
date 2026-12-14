@@ -292,6 +292,16 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
       onChanged();
     });
   };
+  const basculerSuspension = () => {
+    const suspendre = !etudiant.suspendu;
+    if (suspendre && !window.confirm(`Suspendre ${etudiant.nom} de la comptabilité ? Ses frais ne seront plus comptés dans le tableau de bord, les relances et les exports (son historique reste conservé).`)) return;
+    run(async () => {
+      await q(sb.from("etudiants").update({ suspendu: suspendre }).eq("id", etudiant.id));
+      setEtudiant({ ...etudiant, suspendu: suspendre });
+      notify(suspendre ? "Étudiant suspendu de la comptabilité." : "Étudiant réintégré dans la comptabilité.");
+      onChanged();
+    });
+  };
   const ouvrirEdit = () => setEdit({ nom: etudiant.nom || "", telephone: etudiant.telephone || "", email: etudiant.email || "", ville: etudiant.ville || "", classe: etudiant.classe || "" });
   const enregistrerEdit = (e) => {
     e.preventDefault();
@@ -449,6 +459,7 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
       <div className="actions">
         {!edit && <button className="small" onClick={ouvrirEdit}>Modifier les informations</button>}
         <button className={"small" + (etudiant.resultats_bloques ? " primary" : "")} disabled={busy} onClick={basculerBlocage}>{etudiant.resultats_bloques ? "Débloquer les résultats" : "Bloquer les résultats (frais dus)"}</button>
+        <button className={"small" + (etudiant.suspendu ? " primary" : "")} disabled={busy} onClick={basculerSuspension}>{etudiant.suspendu ? "Réintégrer en comptabilité" : "Suspendre (comptabilité)"}</button>
         {onEncaisser && <button className="small primary" onClick={() => { onClose(); onEncaisser(etudiant.id); }}>＋ Encaisser un paiement</button>}
         {etudiant.niveau !== "C1" && <button className="small" onClick={() => setPassage(true)}>Passer au niveau supérieur</button>}
       </div>
@@ -601,7 +612,7 @@ export default function Etudiants({ onEncaisser }) {
         <div className="card" key={e.id}>
           <div className="between">
             <div>
-              <b style={{ fontSize: "1.1rem" }}>{e.nom}</b> <Badge>{e.niveau}</Badge>{e.classe && <> <Badge>{e.classe}</Badge></>}
+              <b style={{ fontSize: "1.1rem" }}>{e.nom}</b> <Badge>{e.niveau}</Badge>{e.classe && <> <Badge>{e.classe}</Badge></>}{e.suspendu && <> <Badge def={["Suspendu", "neutral"]} /></>}
               <br /><span className="muted"><b>{e.matricule}</b> · {e.telephone || "Pas de téléphone"}</span>
             </div>
             <div className="actions">
