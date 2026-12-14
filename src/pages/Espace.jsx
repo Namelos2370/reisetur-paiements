@@ -2,6 +2,7 @@ import { useState } from "react";
 import { sb, q, avecColonne } from "../supabase.js";
 import { appliquerEcole } from "../config.js";
 import { fdate } from "../utils.js";
+import { envoyerPush } from "../push.js";
 import { Loading, useAction, useLoad, useToast, Icone } from "../components/ui.jsx";
 
 // Administration de l'« Espace étudiant » : annonces, calendrier des classes, paiement et contact.
@@ -16,6 +17,12 @@ function Annonces({ classes }) {
   const [expire, setExpire] = useState("");
   const [evt, setEvt] = useState("");
   const [edit, setEdit] = useState(null); // id de l'annonce en modification
+  const [notif, setNotif] = useState(true); // envoyer aussi une notification à la publication
+  const abonnes = useLoad(() => q(sb.rpc("push_nb_abonnes")), []);
+  const notifier = async (a) => {
+    const r = await envoyerPush({ titre: a.titre, message: a.message || "", classe: a.classe || null, etudiant_id: a.etudiant_id || null });
+    notify(r.abonnes ? `Notification envoyée à ${r.envoyes} appareil(s) sur ${r.abonnes}.` : "Aucun étudiant n'a encore activé les notifications.");
+  };
 
   const vider = () => { setEdit(null); setTitre(""); setMessage(""); setClasse(""); setExpire(""); setEvt(""); };
   const modifier = (a) => {
@@ -29,6 +36,7 @@ function Annonces({ classes }) {
       if (edit) await q(sb.from("annonces").update(row).eq("id", edit));
       else await q(sb.from("annonces").insert(row));
       notify(edit ? "Annonce modifiée." : "Annonce publiée.");
+      if (!edit && notif) { try { await notifier(row); } catch (e) { notify("Annonce publiée, mais la notification n'a pas pu partir : " + (e.message || e), true); } }
       vider();
       st.reload();
     });
@@ -62,6 +70,12 @@ function Annonces({ classes }) {
             </select>
           </div>
         </div>
+        {!edit && (
+          <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 14 }}>
+            <input type="checkbox" style={{ width: "auto" }} checked={notif} onChange={(e) => setNotif(e.target.checked)} />
+            <span>Envoyer aussi une notification sur les téléphones{abonnes.data != null ? <span className="muted"> ({abonnes.data} étudiant(s) l'ont activée)</span> : null}</span>
+          </label>
+        )}
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
           <button className="primary" disabled={busy}>{edit ? "Enregistrer les modifications" : "Publier"}</button>
           {edit && <button type="button" onClick={vider}>Annuler</button>}
@@ -77,6 +91,7 @@ function Annonces({ classes }) {
                 <div className="muted">{a.date_evenement ? <b><Icone nom="calendar" />{fdate(a.date_evenement)}</b> : "Sans date"} · {a.classe || "Tout le centre"}{a.expire_le ? ` · jusqu'au ${fdate(a.expire_le)}` : ""}{a.actif ? "" : " · masquée"}</div>
               </div>
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <button className="small" disabled={busy} onClick={() => run(() => notifier(a))}>🔔 Notifier</button>
                 <button className="small" onClick={() => modifier(a)}>Modifier</button>
                 <button className="small" onClick={() => toggle(a)}>{a.actif ? "Masquer" : "Réafficher"}</button>
                 <button className="small danger" onClick={() => del(a)}>Supprimer</button>

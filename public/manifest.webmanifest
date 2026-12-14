@@ -1,0 +1,10 @@
+{
+  "name": "REISETÜR 237 — Espace étudiant",
+  "short_name": "REISETÜR 237",
+  "start_url": "/situation",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a8a",
+  "icons": [{ "src": "/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { activerPush, desactiverPush, estInstallee, estIos, etatPush, pushPossible } from "../push.js";
 import { sb } from "../supabase.js";
 import { ECOLE, appliquerEcole } from "../config.js";
 import { fcfa, fdate, modeLabel, noteSur80, maxModules, moduleValide, modulesARepasser, fpts, attestationPossible, noteModule } from "../utils.js";
@@ -198,6 +199,23 @@ export default function PublicSituation() {
     return () => el.removeAttribute("data-sit-theme");
   }, [theme]);
   const choisirLang = (l) => { setLang(l); memoSet("sit_lang", l); };
+  // Notifications (annonces du centre sur le téléphone)
+  const [pushEtat, setPushEtat] = useState("inactif");
+  const [pushMsg, setPushMsg] = useState("");
+  const [bandeauPush, setBandeauPush] = useState(() => memoGet("sit_push_ferme", "") !== "1");
+  useEffect(() => { etatPush().then(setPushEtat).catch(() => setPushEtat("indisponible")); }, [res?.matricule]);
+  const basculerPush = async () => {
+    setPushMsg("");
+    try {
+      if (pushEtat === "actif") { await desactiverPush(res.matricule, code); setPushEtat("inactif"); return; }
+      await activerPush(res.matricule, code);
+      setPushEtat("actif");
+    } catch (e) {
+      setPushEtat(await etatPush());
+      setPushMsg(e?.message === "permission" ? "Notifications refusées : autorise-les dans les réglages de ton navigateur." : "Impossible d'activer les notifications pour le moment.");
+    }
+  };
+  const aideIos = estIos() && !estInstallee();
   const choisirTheme = (v) => { setTheme(v); memoSet("sit_theme", v); };
   const [ident, setIdent] = useState(null); // { naiss, lieu, nat } en cours de saisie
   const [identMsg, setIdentMsg] = useState("");
@@ -347,6 +365,17 @@ export default function PublicSituation() {
               </section>
             )}
 
+            {pushPossible() && pushEtat === "inactif" && bandeauPush && (
+              <section className="sit-annonce">
+                <b>🔔 Reçois les annonces du centre sur ton téléphone</b>
+                <p>Active les notifications pour ne manquer ni les examens, ni les annonces de la direction.</p>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className="small primary" onClick={basculerPush}>Activer les notifications</button>
+                  <button className="small" onClick={() => { setBandeauPush(false); memoSet("sit_push_ferme", "1"); }}>Plus tard</button>
+                </div>
+                {pushMsg && <p className="badge bad" style={{ marginTop: 8 }}>{pushMsg}</p>}
+              </section>
+            )}
             {aRepasser.map((x) => (
               <section className="sit-annonce sit-repasser" key={x.niveau}>
                 <b>Examen {x.niveau} : {x.modules.length > 1 ? "modules" : "module"} à repasser</b>
@@ -670,6 +699,12 @@ export default function PublicSituation() {
               <div className="pf-row"><span>{t("theme")}</span>
                 <div className="pf-seg"><button type="button" className={theme === "clair" ? "on" : ""} onClick={() => choisirTheme("clair")}>{t("clair")}</button><button type="button" className={theme === "sombre" ? "on" : ""} onClick={() => choisirTheme("sombre")}>{t("sombre")}</button></div>
               </div>
+              <div className="pf-row"><span>Notifications</span>
+                {pushPossible() ? (
+                  <div className="pf-seg"><button type="button" className={pushEtat === "actif" ? "on" : ""} onClick={() => pushEtat !== "actif" && basculerPush()}>Activées</button><button type="button" className={pushEtat !== "actif" ? "on" : ""} onClick={() => pushEtat === "actif" && basculerPush()}>Désactivées</button></div>
+                ) : <span className="muted">{aideIos ? "Sur iPhone : ouvre ce site dans Safari → Partager → « Sur l'écran d'accueil », puis relance depuis l'icône." : "Non disponibles sur cet appareil."}</span>}
+              </div>
+              {pushMsg && <p className="badge bad" style={{ margin: "0 18px 12px", display: "block" }}>{pushMsg}</p>}
               <div className="pf-row"><span>{t("langue")}</span>
                 <div className="pf-seg"><button type="button" className={lang === "fr" ? "on" : ""} onClick={() => choisirLang("fr")}>Français</button><button type="button" className={lang === "de" ? "on" : ""} onClick={() => choisirLang("de")}>Deutsch</button></div>
               </div>
