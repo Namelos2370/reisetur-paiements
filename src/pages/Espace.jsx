@@ -90,7 +90,7 @@ function Annonces({ classes }) {
                 <b>{a.titre}</b>
                 <div className="muted">{a.date_evenement ? <b><Icone nom="calendar" />{fdate(a.date_evenement)}</b> : "Sans date"} · {a.classe || "Tout le centre"}{a.expire_le ? ` · jusqu'au ${fdate(a.expire_le)}` : ""}{a.actif ? "" : " · masquée"}</div>
               </div>
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
                 <button className="small" disabled={busy} onClick={() => run(() => notifier(a))}>🔔 Notifier</button>
                 <button className="small" onClick={() => modifier(a)}>Modifier</button>
                 <button className="small" onClick={() => toggle(a)}>{a.actif ? "Masquer" : "Réafficher"}</button>
@@ -226,7 +226,7 @@ function Documents({ classes }) {
           {st.data.map((d) => (
             <div key={d.id} className="row" style={{ alignItems: "center", borderTop: "1px solid var(--line, #e5e9f0)", padding: "10px 0", opacity: d.actif ? 1 : 0.55 }}>
               <div><b>{d.titre}</b><div className="muted">{d.classe || "Tout le centre"}{d.actif ? "" : " · masqué"}</div></div>
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
                 <button className="small" onClick={() => toggle(d)}>{d.actif ? "Masquer" : "Réafficher"}</button>
                 <button className="small danger" onClick={() => del(d)}>Supprimer</button>
               </div>
