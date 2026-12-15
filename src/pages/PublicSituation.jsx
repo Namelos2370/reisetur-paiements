@@ -202,8 +202,15 @@ export default function PublicSituation() {
   // Notifications (annonces du centre sur le téléphone)
   const [pushEtat, setPushEtat] = useState("inactif");
   const [pushMsg, setPushMsg] = useState("");
-  const [bandeauPush, setBandeauPush] = useState(() => memoGet("sit_push_ferme", "") !== "1");
+  const [bandeauPush, setBandeauPush] = useState(true);
+  const [fenetrePush, setFenetrePush] = useState(false);
   useEffect(() => { etatPush().then(setPushEtat).catch(() => setPushEtat("indisponible")); }, [res?.matricule]);
+  // À chaque connexion, tant que les notifications ne sont pas activées : fenêtre de demande (une fois par session).
+  useEffect(() => {
+    if (!res?.matricule || !pushPossible() || pushEtat !== "inactif") return;
+    try { if (sessionStorage.getItem("sit_push_demande") === "1") return; sessionStorage.setItem("sit_push_demande", "1"); } catch { /* sans stockage */ }
+    setFenetrePush(true);
+  }, [pushEtat, res?.matricule]);
   const basculerPush = async () => {
     setPushMsg("");
     try {
@@ -373,6 +380,17 @@ export default function PublicSituation() {
               </section>
             )}
 
+            {fenetrePush && pushEtat === "inactif" && (
+              <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(10,20,45,.55)", zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+                <div style={{ background: "var(--sit-card, #fff)", color: "inherit", borderRadius: 18, padding: 24, maxWidth: 380, width: "100%", textAlign: "center", boxShadow: "0 20px 60px rgba(0,0,0,.35)" }}>
+                  <div style={{ fontSize: 44 }}>🔔</div>
+                  <h3 style={{ margin: "8px 0" }}>Activer les notifications ?</h3>
+                  <p style={{ margin: "0 0 16px" }}>Reçois directement sur ton téléphone les annonces du centre : examens, résultats, congés, rappels.</p>
+                  <button className="primary" style={{ width: "100%" }} onClick={async () => { await basculerPush(); setFenetrePush(false); }}>Activer les notifications</button>
+                  <button className="small" style={{ width: "100%", marginTop: 8 }} onClick={() => setFenetrePush(false)}>Plus tard</button>
+                </div>
+              </div>
+            )}
             {pushPossible() && pushEtat === "inactif" && bandeauPush && (
               <section className="sit-annonce">
                 <b>🔔 Reçois les annonces du centre sur ton téléphone</b>
