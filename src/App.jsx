@@ -8,6 +8,8 @@ import Etudiants from "./pages/Etudiants.jsx";
 import Validations from "./pages/Validations.jsx";
 import Verifier from "./pages/Verifier.jsx";
 import Journal from "./pages/Journal.jsx";
+import Controle from "./pages/Controle.jsx";
+import Examens from "./pages/Examens.jsx";
 import Relances from "./pages/Relances.jsx";
 import Exports from "./pages/Exports.jsx";
 import PublicVerifier from "./pages/PublicVerifier.jsx";
@@ -26,6 +28,8 @@ const TABS = [
 // Sections secondaires : dans le menu qui s'ouvre en cliquant sur le logo / le nom du centre
 const MENU = [
   ["relances", "Relances et notes"],
+  ["examens", "Examens"],
+  ["controle", "Contrôle des données"],
   ["exports", "Exports Excel"],
   ["verifier", "Vérifier un reçu"],
   ["espace", "Espace étudiant"],
@@ -133,6 +137,8 @@ function Shell({ onLogout }) {
         {tab === "encaisser" && <Encaisser preselect={preselect} />}
         {tab === "etudiants" && <Etudiants onEncaisser={goEncaisser} />}
         {tab === "relances" && <Relances onEncaisser={goEncaisser} />}
+        {tab === "examens" && <Examens />}
+        {tab === "controle" && <Controle onGo={go} />}
         {tab === "exports" && <Exports />}
         {tab === "verifier" && <Verifier />}
         {tab === "espace" && <Espace />}

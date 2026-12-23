@@ -359,3 +359,14 @@ html, body { overflow-x: clip; }
 .etu-reste { font-weight: 800; color: var(--bad); }
 .etu-ok { font-weight: 800; color: var(--ok); }
 @media (max-width: 420px) { .etu-grid { grid-template-columns: 1fr; } }
+
+/* ---- Contrôle des données ---- */
+.ctrl-liste { margin: 12px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.ctrl-resume.ok { border-left: 5px solid var(--ok); background: var(--ok-bg); }
+.ctrl-resume.warn { border-left: 5px solid #e0a030; background: var(--warn-bg); }
+
+/* ---- Sélection groupée ---- */
+.etu-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 14px; margin: 4px 0 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; position: sticky; top: 58px; z-index: 3; }
+.etu-tout { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0; }
+.etu-tout input, .etu-check { width: 18px; height: 18px; padding: 0; flex: none; accent-color: var(--brand); }
+@media (max-width: 640px) { .etu-bar { top: 108px; } }

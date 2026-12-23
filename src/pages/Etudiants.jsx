@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { sb, q, avecColonne } from "../supabase.js";
 import { echeancesDepuisDebut, fcfa, fdate, GLOBAL, modeLabel, STAT, TYPE, today, noteSur80, maxModules, MODULES_EXAMEN, modulesARepasser, fpts, RATT_MAX, bilanModules, noteModule } from "../utils.js";
 import { Badge, Loading, Modal, useAction, useLoad, useToast } from "../components/ui.jsx";
+import { HistoriqueEtudiant } from "./Journal.jsx";
 import ImportEtudiants from "../components/ImportEtudiants.jsx";
 import { telechargerRecu, waLink, waNumber } from "../data.js";
 import { ECOLE } from "../config.js";
@@ -478,7 +479,7 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser, pag
         );
       })()}
       <div className="fiche-tabs" role="tablist">
-        {[["apercu", "Aperçu"], ["finances", "Finances"], ["resultats", "Résultats"], ["parametres", "Paramètres"]].map(([k, l]) => (
+        {[["apercu", "Aperçu"], ["finances", "Finances"], ["resultats", "Résultats"], ["historique", "Historique"], ["parametres", "Paramètres"]].map(([k, l]) => (
           <button key={k} role="tab" aria-selected={onglet === k} className={onglet === k ? "on" : ""} onClick={() => setOnglet(k)}>{l}</button>
         ))}
       </div>
@@ -605,6 +606,7 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser, pag
         </>
       ))}
       {onglet === "resultats" && <Resultats etudiant={etudiant} />}
+      {onglet === "historique" && <HistoriqueEtudiant etudiant={etudiant} />}
       {onglet === "parametres" && (
         <>
       <div className="fiche-etats">
@@ -645,6 +647,9 @@ export default function Etudiants({ onEncaisser }) {
   const [classe, setClasse] = useState("");
   const [filtre, setFiltre] = useState("tous");
   const [panneau, setPanneau] = useState(null); // null | "ajout" | "import"
+  const [sel, setSel] = useState({});
+  const notifier = useToast();
+  const [runGroupe, busyGroupe] = useAction();
   // La fiche s'ouvre dans sa propre page, avec un lien (#etudiant=<id>) : le bouton Retour du navigateur ferme la fiche.
   const lireHash = () => (window.location.hash.match(/^#etudiant=([\w-]+)/) || [])[1] || null;
   const [openId, setOpenId] = useState(lireHash);
@@ -677,6 +682,19 @@ export default function Etudiants({ onEncaisser }) {
   const FILTRES = [["tous", "Tous", base.length], ["impayes", "Reste à payer", compte("impayes")], ["avalider", "À valider", compte("avalider")], ["soldes", "Soldés", compte("soldes")]];
   const list = filtre === "tous" ? base : base.filter((e) => etat(e) === filtre);
 
+  const ids = Object.keys(sel).filter((k) => sel[k]);
+  const toutSel = list.length > 0 && list.every((e) => sel[e.id]);
+  const groupe = (champs, texte, confirmation) => {
+    if (!ids.length) return;
+    if (confirmation && !window.confirm(`${texte} pour ${ids.length} étudiant(s) ?`)) return;
+    runGroupe(async () => {
+      await q(sb.from("etudiants").update(champs).in("id", ids));
+      notifier(`${texte} : ${ids.length} étudiant(s) mis à jour.`);
+      setSel({});
+      st.reload();
+    });
+  };
+
   return (
     <>
       <div className="between" style={{ marginBottom: 16 }}>
@@ -702,6 +720,21 @@ export default function Etudiants({ onEncaisser }) {
       </div>
 
       {!list.length && <p className="muted">Aucun étudiant.</p>}
+      <div className="etu-bar">
+        <label className="etu-tout"><input type="checkbox" checked={toutSel} onChange={() => setSel(toutSel ? {} : Object.fromEntries(list.map((e) => [e.id, true])))} /> Tout sélectionner ({list.length})</label>
+        {ids.length > 0 && (
+          <div className="actions">
+            <b>{ids.length} sélectionné(s)</b>
+            <button className="small" disabled={busyGroupe} onClick={() => groupe({ resultats_bloques: false }, "Résultats débloqués", true)}>Débloquer les résultats</button>
+            <button className="small" disabled={busyGroupe} onClick={() => groupe({ resultats_bloques: true }, "Résultats bloqués", true)}>Bloquer les résultats</button>
+            <button className="small" disabled={busyGroupe} onClick={() => groupe({ invitation_autorisee: true }, "Invitation débloquée", true)}>Débloquer l'invitation</button>
+            <button className="small" disabled={busyGroupe} onClick={() => groupe({ invitation_autorisee: false }, "Invitation reverrouillée", true)}>Reverrouiller l'invitation</button>
+            <button className="small" disabled={busyGroupe} onClick={() => groupe({ suspendu: true }, "Suspendus de la comptabilité", true)}>Suspendre</button>
+            <button className="small" disabled={busyGroupe} onClick={() => groupe({ suspendu: false }, "Réintégrés en comptabilité", true)}>Réintégrer</button>
+            <button className="small" onClick={() => setSel({})}>Annuler</button>
+          </div>
+        )}
+      </div>
       <div className="etu-grid">
         {list.map((e) => {
           const fr = byE[e.id] || [];
@@ -716,6 +749,7 @@ export default function Etudiants({ onEncaisser }) {
           return (
             <div className={"etu-card" + (e.suspendu ? " susp" : "")} key={e.id} role="button" tabIndex={0} onClick={() => ouvrir(e)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), ouvrir(e))}>
               <div className="etu-top">
+                <input type="checkbox" className="etu-check" aria-label={"Sélectionner " + e.nom} checked={!!sel[e.id]} onClick={(ev) => ev.stopPropagation()} onChange={() => setSel((x) => ({ ...x, [e.id]: !x[e.id] }))} />
                 <div className="etu-av" aria-hidden="true">{initiales}</div>
                 <div className="etu-id">
                   <b>{e.nom}</b>

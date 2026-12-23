@@ -15,12 +15,12 @@ const CATEGORIES = [
 ];
 const CATEGORIE = {
   encaissements: "paiements", frais: "frais", tranches: "frais", etudiants: "etudiants", parcours: "etudiants",
-  ecole_parametres: "centre", tarifs_niveau: "centre", classes_infos: "centre", annonces: "centre", documents: "centre", resultats: "etudiants",
+  ecole_parametres: "centre", tarifs_niveau: "centre", classes_infos: "centre", annonces: "centre", documents: "centre", resultats: "etudiants", passages_examen: "centre",
 };
 const ACTIONS = [["", "Toutes les actions"], ["INSERT", "Ajouts"], ["UPDATE", "Modifications"], ["DELETE", "Suppressions"]];
 
 const IGNORE = new Set(["id", "created_at", "updated_at", "created_by", "source", "etudiant_id", "frais_id", "tranche_id", "bordereau_path", "date_debut", "date_fin"]);
-const LABEL = {
+export const LABEL = {
   nom: "nom", telephone: "téléphone", niveau: "niveau", classe: "classe", email: "e-mail", ville: "ville",
   montant: "montant", montant_du: "montant dû", montant_total: "montant total", date_limite: "échéance", statut: "statut",
   numero_recu: "n° de reçu", reference_banque: "référence", mode_paiement: "mode de paiement", date_paiement: "date du versement", motif: "motif",
@@ -32,7 +32,7 @@ const STATUT = { en_attente: "à valider", valide: "validé", rejete: "rejeté/a
 
 const estMontant = (k) => k.startsWith("montant") || k.startsWith("scolarite_");
 const estDate = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
-function fmt(k, v) {
+export function fmt(k, v) {
   if (v === null || v === undefined || v === "") return "—";
   if (k === "statut") return STATUT[v] || v;
   if (k === "mode_paiement") return modeLabel(v);
@@ -49,7 +49,7 @@ function changements(avant = {}, apres = {}) {
     .map((k) => ({ k, de: avant[k], vers: apres[k] }));
 }
 
-function decrire(r, ctx) {
+export function decrire(r, ctx) {
   const d = r.detail || {};
   const ap = r.action === "UPDATE" ? d.apres || {} : r.action === "DELETE" ? d : d;
   const av = r.action === "UPDATE" ? d.avant || {} : {};
@@ -100,6 +100,19 @@ function decrire(r, ctx) {
   } else if (t === "tarifs_niveau") {
     phrase = `Tarifs du niveau ${ap.niveau || ""} modifiés`;
     infos = changements(av, ap);
+  } else if (t === "resultats") {
+    sujet = ctx.etus[ap.etudiant_id]?.nom || "";
+    phrase = `Résultat ${ap.niveau || ""} ${verbe}${ap.statut ? ` (${{ reussi: "réussi", echec: "échec", en_attente: "en attente" }[ap.statut] || ap.statut})` : ""}`;
+    tone = r.action === "DELETE" ? "bad" : "neutral";
+    infos = r.action === "UPDATE" ? changements(av, ap).filter((c) => c.k !== "modules" && c.k !== "releve") : [];
+  } else if (t === "classes_infos") {
+    sujet = ap.classe || "";
+    phrase = `Calendrier de la classe ${verbe}`;
+    infos = r.action === "UPDATE" ? changements(av, ap) : [];
+  } else if (t === "passages_examen") {
+    sujet = ctx.etus[ap.etudiant_id]?.nom || "";
+    phrase = `Créneau de Sprechen ${verbe}${ap.heure_sprechen ? ` : ${ap.heure_sprechen}` : ""}`;
+    infos = r.action === "UPDATE" ? changements(av, ap) : [];
   } else {
     phrase = `${t} ${verbe}`;
     sujet = ap.nom || ap.titre || ap.classe || "";
@@ -197,5 +210,58 @@ export default function Journal() {
         )}
       </div>
     </>
+  );
+}
+
+// Historique d'un seul étudiant (onglet de sa fiche) : mêmes phrases que le journal général.
+export function HistoriqueEtudiant({ etudiant }) {
+  const st = useLoad(async () => {
+    const [rows, etus] = await Promise.all([
+      q(sb.from("journal_audit").select("*").order("id", { ascending: false }).limit(3000)),
+      q(sb.from("etudiants").select("id, nom")),
+    ]);
+    const corps = (r) => (r.action === "UPDATE" ? (r.detail || {}).apres || {} : r.detail || {});
+    // Correspondances reconstituées depuis le journal lui-même, pour retrouver aussi les frais et tranches supprimés
+    const fraisEtu = {}, trFrais = {}, trInfo = {}, frInfo = {};
+    rows.forEach((r) => {
+      const b = corps(r);
+      if (r.table_name === "frais" && b.id) { fraisEtu[b.id] = b.etudiant_id; frInfo[b.id] = { nom: null, type: b.type }; }
+      if (r.table_name === "tranches" && b.id) { trFrais[b.id] = b.frais_id; trInfo[b.id] = { type: null, numero: b.numero }; }
+    });
+    const nomDe = Object.fromEntries(etus.map((e) => [e.id, e.nom]));
+    Object.keys(frInfo).forEach((id) => { frInfo[id].nom = nomDe[fraisEtu[id]]; });
+    Object.keys(trInfo).forEach((id) => { const f = frInfo[trFrais[id]] || {}; trInfo[id] = { nom: f.nom, type: f.type, numero: trInfo[id].numero }; });
+    const appartient = (r) => {
+      const b = corps(r), t = r.table_name;
+      if (t === "etudiants") return r.row_id === etudiant.id;
+      if (t === "frais") return b.etudiant_id === etudiant.id;
+      if (t === "tranches") return fraisEtu[b.frais_id] === etudiant.id;
+      if (t === "encaissements") return fraisEtu[trFrais[b.tranche_id]] === etudiant.id;
+      return b.etudiant_id === etudiant.id;
+    };
+    const ctx = { etus: Object.fromEntries(etus.map((e) => [e.id, e])), frais: frInfo, tranches: trInfo };
+    return rows.filter(appartient).map((r) => ({ r, ...decrire(r, ctx) }));
+  }, [etudiant.id]);
+  if (!st.data) return <Loading state={st} />;
+  if (!st.data.length) return <p className="muted">Aucune action enregistrée pour cet étudiant.</p>;
+  return (
+    <div className="lignes">
+      {st.data.map(({ r, phrase, tone, infos }) => (
+        <div className="ligne" key={r.id}>
+          <div className="ligne-top">
+            <b>{phrase}</b>
+            <Badge def={[{ INSERT: "Ajout", UPDATE: "Modification", DELETE: "Suppression" }[r.action] || r.action, tone]} />
+          </div>
+          <span className="muted">{fdatetime(r.created_at)}</span>
+          {infos.length > 0 && (
+            <ul className="jr-ch" style={{ margin: 0 }}>
+              {infos.map((c) => (
+                <li key={c.k}>{LABEL[c.k] || c.k} : <span className="muted">{fmt(c.k, c.de)}</span> → <b>{fmt(c.k, c.vers)}</b></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

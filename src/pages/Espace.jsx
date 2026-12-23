@@ -52,6 +52,12 @@ function Annonces({ classes }) {
     <section className="card">
       <h3 style={{ marginTop: 0 }}>Annonces</h3>
       <p className="muted">Affichées en haut de « Mon profil » des étudiants : pour tout le centre ou pour une classe.</p>
+      <details className="fiche-details" style={{ marginBottom: 14 }}>
+        <summary>🔔 Faire activer les notifications ({abonnes.data != null ? abonnes.data : "…"} activée(s))</summary>
+        <p className="muted" style={{ marginTop: 10 }}>Message à envoyer dans la communauté. Les notifications ne partent qu'aux étudiants qui les ont activées.</p>
+        <textarea readOnly rows={9} value={MSG_NOTIF} onFocus={(e) => e.target.select()} />
+        <button type="button" className="small primary" style={{ marginTop: 8 }} onClick={() => navigator.clipboard?.writeText(MSG_NOTIF).then(() => notify("Message copié."))}>Copier le message</button>
+      </details>
       <form onSubmit={add}>
         <label htmlFor="an-t">Titre</label>
         <input id="an-t" required placeholder="ex. Examen A1 le 12 décembre" value={titre} onChange={(e) => setTitre(e.target.value)} />
@@ -264,6 +270,18 @@ function Paiement({ initial, onSaved }) {
     </form>
   );
 }
+
+const MSG_NOTIF = `🔔 ACTIVE TES NOTIFICATIONS !
+
+Pour ne plus rater aucune information du centre (examens, résultats, annonces) :
+
+1️⃣ Connecte-toi à ton espace : https://portail-reisetur237.vercel.app/situation
+2️⃣ Quand la fenêtre « Activer les notifications ? » apparaît, appuie sur *Activer* puis *Autoriser*.
+3️⃣ Sur iPhone : ouvre le lien dans Safari, appuie sur Partager puis « Sur l'écran d'accueil », et ouvre l'application depuis l'écran d'accueil avant d'activer.
+
+Tu peux aussi le faire plus tard dans Mon profil → Notifications.
+
+La Direction – Reisetür 237`;
 
 export default function Espace() {
   const st = useLoad(async () => {
