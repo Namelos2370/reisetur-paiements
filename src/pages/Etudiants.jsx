@@ -755,9 +755,9 @@ export default function Etudiants({ onEncaisser }) {
                   <b>{e.nom}</b>
                   <span className="muted">{e.matricule} · {e.telephone || "Pas de téléphone"}</span>
                 </div>
-                <Badge def={statut} />
               </div>
               <div className="etu-tags">
+                <Badge def={statut} />
                 <Badge>{e.niveau}</Badge>
                 {e.classe && <Badge>{e.classe}</Badge>}
                 {e.suspendu && <Badge def={["Suspendu", "neutral"]} />}
