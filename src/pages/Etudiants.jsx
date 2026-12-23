@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { sb, q, avecColonne } from "../supabase.js";
 import { echeancesDepuisDebut, fcfa, fdate, GLOBAL, modeLabel, STAT, TYPE, today, noteSur80, maxModules, MODULES_EXAMEN, modulesARepasser, fpts, RATT_MAX, bilanModules, noteModule } from "../utils.js";
 import { Badge, Loading, Modal, useAction, useLoad, useToast } from "../components/ui.jsx";
@@ -278,8 +278,15 @@ function Resultats({ etudiant }) {
   );
 }
 
-export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
+function PageWrap({ children }) {
+  useEffect(() => { window.scrollTo(0, 0); }, []);
+  return <div className="fiche-page">{children}</div>;
+}
+
+export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser, page = false }) {
   const notify = useToast();
+  const [onglet, setOnglet] = useState("apercu");
+  const Wrap = page ? PageWrap : Modal;
   const [etudiant, setEtudiant] = useState(initial);
   const [edit, setEdit] = useState(null); // { nom, telephone, email, ville, classe } pendant la modification
   const basculerBlocage = () => {
@@ -431,7 +438,8 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
   };
 
   return (
-    <Modal onClose={onClose}>
+    <Wrap onClose={onClose}>
+      {page && <button className="fiche-retour" onClick={onClose}>← Retour à la liste des étudiants</button>}
       <div className="fiche-head">
         <div className="fiche-avatar" aria-hidden="true">{(etudiant.nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase()}</div>
         <div className="fiche-id">
@@ -445,7 +453,7 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
             {etudiant.invitation_autorisee && <Badge def={["Invitation débloquée", "ok"]} />}
           </div>
         </div>
-        <button className="small" onClick={onClose}>Fermer</button>
+        {!page && <button className="small" onClick={onClose}>Fermer</button>}
       </div>
       <div className="fiche-contact">
         <span>📞 {etudiant.telephone || "—"}</span>
@@ -469,6 +477,23 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
           </div>
         );
       })()}
+      <div className="fiche-tabs" role="tablist">
+        {[["apercu", "Aperçu"], ["finances", "Finances"], ["resultats", "Résultats"], ["parametres", "Paramètres"]].map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={onglet === k} className={onglet === k ? "on" : ""} onClick={() => setOnglet(k)}>{l}</button>
+        ))}
+      </div>
+      {onglet === "apercu" && (
+        <>
+      <div className="fiche-infos">
+        {[["Nationalité", etudiant.nationalite], ["Date de naissance", etudiant.date_naissance ? fdate(etudiant.date_naissance) : ""], ["Lieu de naissance", etudiant.lieu_naissance], ["Classe", etudiant.classe], ["Niveau", etudiant.niveau], ["Matricule", etudiant.matricule]].map(([l, v]) => (
+          <div key={l}><span>{l}</span><b>{v || "—"}</b></div>
+        ))}
+      </div>
+      <div className="fiche-actions">
+        {onEncaisser && <button className="primary" onClick={() => { onClose(); onEncaisser(etudiant.id); }}>＋ Encaisser un paiement</button>}
+        {!edit && <button onClick={ouvrirEdit}>✏️ Modifier les informations</button>}
+        {etudiant.niveau !== "C1" && <button onClick={() => setPassage(true)}>⬆️ Niveau supérieur</button>}
+      </div>
       {edit && (
         <form className="card" onSubmit={enregistrerEdit}>
           <h3 style={{ marginTop: 0 }}>Modifier les informations</h3>
@@ -497,33 +522,13 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
           <button className="small" onClick={renouveler}>Nouveau code</button>
         </p>
       )}
-      <div className="fiche-actions">
-        {onEncaisser && <button className="primary" onClick={() => { onClose(); onEncaisser(etudiant.id); }}>＋ Encaisser un paiement</button>}
-        {!edit && <button onClick={ouvrirEdit}>✏️ Modifier les informations</button>}
-        {etudiant.niveau !== "C1" && <button onClick={() => setPassage(true)}>⬆️ Niveau supérieur</button>}
-      </div>
-      <div className="fiche-etats">
-        <div className="etat">
-          <div><b>Résultats</b><span className="muted">{etudiant.resultats_bloques ? "Masqués dans l'espace étudiant (frais dus)" : "Visibles dans l'espace étudiant"}</span></div>
-          <button className={"small" + (etudiant.resultats_bloques ? " primary" : "")} disabled={busy} onClick={basculerBlocage}>{etudiant.resultats_bloques ? "Débloquer" : "Bloquer"}</button>
-        </div>
-        <div className="etat">
-          <div><b>Comptabilité</b><span className="muted">{etudiant.suspendu ? "Suspendu : frais exclus du tableau de bord et des relances" : "Actif : frais comptés partout"}</span></div>
-          <button className={"small" + (etudiant.suspendu ? " primary" : "")} disabled={busy} onClick={basculerSuspension}>{etudiant.suspendu ? "Réintégrer" : "Suspendre"}</button>
-        </div>
-        <div className="etat">
-          <div><b>Invitation à l'examen</b><span className="muted">{etudiant.invitation_autorisee ? "Téléchargeable même avec un reste dû" : "Téléchargeable une fois les frais réglés"}</span></div>
-          <button className={"small" + (etudiant.invitation_autorisee ? " primary" : "")} disabled={busy} onClick={basculerInvitation}>{etudiant.invitation_autorisee ? "Reverrouiller" : "Débloquer"}</button>
-        </div>
-      </div>
-
-      {!st.data ? <Loading state={st} /> : (
-        <>
-          {st.data.parcours.length > 1 && (
+          {st.data && st.data.parcours.length > 1 && (
             <p className="fiche-parcours">Parcours : {st.data.parcours.map((p) => `${p.niveau}${p.classe ? ` (${p.classe})` : ""}`).join(" → ")}</p>
           )}
-          <Resultats etudiant={etudiant} />
-
+        </>
+      )}
+      {onglet === "finances" && (!st.data ? <Loading state={st} /> : (
+        <>
           <h3 className="fiche-titre">Échéancier</h3>
           {st.data.trs.length ? (
             <div className="lignes">
@@ -598,13 +603,33 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
             </div>
           ) : <p className="muted">Aucun encaissement.</p>}
         </>
-      )}
+      ))}
+      {onglet === "resultats" && <Resultats etudiant={etudiant} />}
+      {onglet === "parametres" && (
+        <>
+      <div className="fiche-etats">
+        <div className="etat">
+          <div><b>Résultats</b><span className="muted">{etudiant.resultats_bloques ? "Masqués dans l'espace étudiant (frais dus)" : "Visibles dans l'espace étudiant"}</span></div>
+          <button className={"small" + (etudiant.resultats_bloques ? " primary" : "")} disabled={busy} onClick={basculerBlocage}>{etudiant.resultats_bloques ? "Débloquer" : "Bloquer"}</button>
+        </div>
+        <div className="etat">
+          <div><b>Comptabilité</b><span className="muted">{etudiant.suspendu ? "Suspendu : frais exclus du tableau de bord et des relances" : "Actif : frais comptés partout"}</span></div>
+          <button className={"small" + (etudiant.suspendu ? " primary" : "")} disabled={busy} onClick={basculerSuspension}>{etudiant.suspendu ? "Réintégrer" : "Suspendre"}</button>
+        </div>
+        <div className="etat">
+          <div><b>Invitation à l'examen</b><span className="muted">{etudiant.invitation_autorisee ? "Téléchargeable même avec un reste dû" : "Téléchargeable une fois les frais réglés"}</span></div>
+          <button className={"small" + (etudiant.invitation_autorisee ? " primary" : "")} disabled={busy} onClick={basculerInvitation}>{etudiant.invitation_autorisee ? "Reverrouiller" : "Débloquer"}</button>
+        </div>
+      </div>
+
       <div className="fiche-danger">
         <button className="small danger" disabled={busy} onClick={supprimerEtudiant}>Supprimer cet étudiant</button>
         <span className="muted" style={{ marginLeft: 10 }}>Possible seulement s'il n'a aucun paiement enregistré.</span>
       </div>
+        </>
+      )}
       {passage && <PasserNiveau etudiant={etudiant} onClose={() => setPassage(false)} onDone={() => { setPassage(false); onChanged(); onClose(); }} />}
-    </Modal>
+    </Wrap>
   );
 }
 
@@ -620,9 +645,20 @@ export default function Etudiants({ onEncaisser }) {
   const [classe, setClasse] = useState("");
   const [filtre, setFiltre] = useState("tous");
   const [panneau, setPanneau] = useState(null); // null | "ajout" | "import"
-  const [open, setOpen] = useState(null);
+  // La fiche s'ouvre dans sa propre page, avec un lien (#etudiant=<id>) : le bouton Retour du navigateur ferme la fiche.
+  const lireHash = () => (window.location.hash.match(/^#etudiant=([\w-]+)/) || [])[1] || null;
+  const [openId, setOpenId] = useState(lireHash);
+  useEffect(() => {
+    const sync = () => setOpenId(lireHash());
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const ouvrir = (e) => { window.location.hash = "etudiant=" + e.id; };
+  const fermer = () => { if (window.location.hash) window.history.pushState(null, "", window.location.pathname + window.location.search); setOpenId(null); window.scrollTo(0, 0); };
 
   if (!st.data) return <Loading state={st} />;
+  const open = openId ? st.data.etus.find((e) => e.id === openId) : null;
+  if (open) return <Detail key={open.id} page etudiant={open} onClose={fermer} onChanged={st.reload} onEncaisser={onEncaisser} />;
 
   const byE = {};
   st.data.frais.forEach((f) => (byE[f.etudiant_id] ||= []).push(f));
@@ -674,7 +710,7 @@ export default function Etudiants({ onEncaisser }) {
               <br /><span className="muted"><b>{e.matricule}</b> · {e.telephone || "Pas de téléphone"}</span>
             </div>
             <div className="actions">
-              <button className="small" onClick={() => setOpen(e)}>Détails</button>
+              <button className="small" onClick={() => ouvrir(e)}>Détails</button>
               <button className="small primary" onClick={() => onEncaisser(e.id)}>Encaisser</button>
             </div>
           </div>
@@ -688,7 +724,6 @@ export default function Etudiants({ onEncaisser }) {
         </div>
       ))}
 
-      {open && <Detail etudiant={open} onClose={() => setOpen(null)} onChanged={st.reload} onEncaisser={onEncaisser} />}
     </>
   );
 }
