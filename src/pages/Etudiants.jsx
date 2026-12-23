@@ -302,6 +302,15 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
       onChanged();
     });
   };
+  const basculerInvitation = () => {
+    const autoriser = !etudiant.invitation_autorisee;
+    run(async () => {
+      await q(sb.from("etudiants").update({ invitation_autorisee: autoriser }).eq("id", etudiant.id));
+      setEtudiant({ ...etudiant, invitation_autorisee: autoriser });
+      notify(autoriser ? "Invitation à l'examen débloquée (même avec un reste dû)." : "Invitation à l'examen de nouveau soumise au règlement des frais.");
+      onChanged();
+    });
+  };
   const ouvrirEdit = () => setEdit({ nom: etudiant.nom || "", telephone: etudiant.telephone || "", email: etudiant.email || "", ville: etudiant.ville || "", classe: etudiant.classe || "" });
   const enregistrerEdit = (e) => {
     e.preventDefault();
@@ -460,6 +469,7 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
         {!edit && <button className="small" onClick={ouvrirEdit}>Modifier les informations</button>}
         <button className={"small" + (etudiant.resultats_bloques ? " primary" : "")} disabled={busy} onClick={basculerBlocage}>{etudiant.resultats_bloques ? "Débloquer les résultats" : "Bloquer les résultats (frais dus)"}</button>
         <button className={"small" + (etudiant.suspendu ? " primary" : "")} disabled={busy} onClick={basculerSuspension}>{etudiant.suspendu ? "Réintégrer en comptabilité" : "Suspendre (comptabilité)"}</button>
+        <button className={"small" + (etudiant.invitation_autorisee ? " primary" : "")} disabled={busy} onClick={basculerInvitation} title="Permet à l'étudiant de télécharger son invitation à l'examen même s'il reste des frais à payer">{etudiant.invitation_autorisee ? "Invitation débloquée ✓ (reverrouiller)" : "Débloquer l'invitation à l'examen"}</button>
         {onEncaisser && <button className="small primary" onClick={() => { onClose(); onEncaisser(etudiant.id); }}>＋ Encaisser un paiement</button>}
         {etudiant.niveau !== "C1" && <button className="small" onClick={() => setPassage(true)}>Passer au niveau supérieur</button>}
       </div>
@@ -612,7 +622,7 @@ export default function Etudiants({ onEncaisser }) {
         <div className="card" key={e.id}>
           <div className="between">
             <div>
-              <b style={{ fontSize: "1.1rem" }}>{e.nom}</b> <Badge>{e.niveau}</Badge>{e.classe && <> <Badge>{e.classe}</Badge></>}{e.suspendu && <> <Badge def={["Suspendu", "neutral"]} /></>}
+              <b style={{ fontSize: "1.1rem" }}>{e.nom}</b> <Badge>{e.niveau}</Badge>{e.classe && <> <Badge>{e.classe}</Badge></>}{e.suspendu && <> <Badge def={["Suspendu", "neutral"]} /></>}{e.invitation_autorisee && <> <Badge def={["Invitation débloquée", "neutral"]} /></>}
               <br /><span className="muted"><b>{e.matricule}</b> · {e.telephone || "Pas de téléphone"}</span>
             </div>
             <div className="actions">
