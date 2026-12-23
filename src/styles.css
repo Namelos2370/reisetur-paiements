@@ -307,3 +307,25 @@ html, body { overflow-x: clip; }
   .fiche-head { gap: 12px; } .fiche-avatar { width: 48px; height: 48px; font-size: 1.1rem; }
   .fiche-actions button { flex: 1 1 100%; } .etat { align-items: flex-start; flex-direction: column; } .etat button { width: 100%; }
 }
+
+/* ---- Fiche : cartes de lignes, volet repliable, plus de défilement horizontal ---- */
+.modal { overflow-x: hidden; overscroll-behavior: contain; max-width: 100%; }
+.modal .row > *, .modal .ligne > *, .modal .fiche-contact > * { min-width: 0; }
+.lignes { display: grid; gap: 10px; }
+.ligne { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: #fff; display: grid; gap: 8px; }
+.ligne-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ligne-mid { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; font-size: .93rem; }
+.ligne-montant { font-size: 1.15rem; font-weight: 800; color: var(--brand); }
+.mini-bar { height: 6px; border-radius: 99px; background: var(--neutral-bg); overflow: hidden; }
+.mini-bar i { display: block; height: 100%; background: var(--ok); border-radius: 99px; }
+.fiche-details { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 14px; background: var(--bg); }
+.fiche-details summary { cursor: pointer; font-weight: 700; color: var(--brand); }
+.fiche-details[open] summary { margin-bottom: 4px; }
+.modal .tablewrap { overflow-x: visible; }
+@media (max-width: 640px) {
+  .modal { padding: 16px; }
+  .modal table, .modal thead, .modal tbody, .modal tr, .modal td { display: block; width: 100%; }
+  .modal thead { display: none; }
+  .modal tr { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+  .modal td { border: 0; padding: 4px 0; }
+}

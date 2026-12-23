@@ -225,7 +225,7 @@ function Resultats({ etudiant }) {
   };
   return (
     <>
-      <h3>Résultats d'examen</h3>
+      <h3 className="fiche-titre">Résultats d'examen</h3>
       <p className="muted">Visibles par l'étudiant dans « Mon profil ». Le relevé de notes est téléchargeable dès que les points par module sont saisis ; l'attestation de niveau seulement si le résultat est « Réussi » et que tous les modules sont validés.</p>
       {st.data?.length > 0 && (
         <div className="tablewrap">
@@ -525,26 +525,30 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
           <Resultats etudiant={etudiant} />
 
           <h3 className="fiche-titre">Échéancier</h3>
-          <div className="tablewrap">
-            {st.data.trs.length ? (
-              <table>
-                <thead><tr><th>Frais</th><th>Niveau</th><th>Échéance</th><th>Dû</th><th>Payé</th><th>Statut</th><th></th></tr></thead>
-                <tbody>
-                  {st.data.trs.map((t) => (
-                    <tr key={t.id}>
-                      <td>{TYPE[t.type]} T{t.numero}</td>
-                      <td>{t.niveau}</td>
-                      <td>{fdate(t.date_limite)}</td>
-                      <td>{fcfa(t.montant_du)}</td>
-                      <td>{fcfa(t.paye)}</td>
-                      <td><Badge def={STAT[t.statut]} /></td>
-                      <td className="actions"><button className="small" onClick={() => ouvrirTr(t)}>Modifier</button><button className="small danger" disabled={busy} onClick={() => supprimerFrais(t)}>Supprimer</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : <p className="muted">Aucun frais défini.</p>}
-          </div>
+          {st.data.trs.length ? (
+            <div className="lignes">
+              {st.data.trs.map((t) => {
+                const pct = t.montant_du > 0 ? Math.min(100, Math.round(((t.paye || 0) / t.montant_du) * 100)) : 100;
+                return (
+                  <div className="ligne" key={t.id}>
+                    <div className="ligne-top">
+                      <div><b>{TYPE[t.type]} · T{t.numero}</b> <span className="muted">· {t.niveau}</span></div>
+                      <Badge def={STAT[t.statut]} />
+                    </div>
+                    <div className="ligne-mid">
+                      <span>Échéance <b>{fdate(t.date_limite)}</b></span>
+                      <span><b>{fcfa(t.paye)}</b> <span className="muted">sur {fcfa(t.montant_du)}</span></span>
+                    </div>
+                    <div className="mini-bar"><i style={{ width: pct + "%" }} /></div>
+                    <div className="actions">
+                      <button className="small" onClick={() => ouvrirTr(t)}>Modifier</button>
+                      <button className="small danger" disabled={busy} onClick={() => supprimerFrais(t)}>Supprimer</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : <p className="muted">Aucun frais défini.</p>}
 
           {tr && (
             <form className="card" onSubmit={enregistrerTr}>
@@ -561,37 +565,38 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
             </form>
           )}
 
-          <h3 className="fiche-titre">Définir de nouveaux frais (2 tranches)</h3>
-          <p className="muted" style={{ marginTop: 0 }}>Si des frais de même nature existent déjà pour ce niveau et qu'aucun paiement n'y est rattaché, ils sont remplacés par les nouveaux.</p>
-          <NouveauxFrais etudiantId={etudiant.id} niveau={etudiant.niveau} onCreated={refresh} />
+          <details className="fiche-details">
+            <summary>＋ Définir de nouveaux frais</summary>
+            <p className="muted" style={{ marginTop: 10 }}>Si des frais de même nature existent déjà pour ce niveau et qu'aucun paiement n'y est rattaché, ils sont remplacés par les nouveaux.</p>
+            <NouveauxFrais etudiantId={etudiant.id} niveau={etudiant.niveau} onCreated={refresh} />
+          </details>
 
           <h3 className="fiche-titre">Encaissements</h3>
-          <div className="tablewrap">
-            {st.data.encs.length ? (
-              <table>
-                <thead><tr><th>Reçu</th><th>Date</th><th>Montant</th><th>Statut</th><th></th></tr></thead>
-                <tbody>
-                  {st.data.encs.map((c) => (
-                    <tr key={c.id}>
-                      <td>{c.numero_recu ? <b>{c.numero_recu}</b> : <span className="muted">Sans n° de reçu</span>}<br /><span className="muted">{[c.mode_paiement ? modeLabel(c.mode_paiement) : "", c.reference_banque || ""].filter(Boolean).join(" · ")}</span></td>
-                      <td>{fdate(c.date_paiement)}</td>
-                      <td>{fcfa(c.montant)}<br /><span className="muted">{TYPE[c.tranches.frais.type]} T{c.tranches.numero}</span></td>
-                      <td>
-                        {c.statut === "valide" && <Badge def={["Validé", "ok"]} />}
-                        {c.statut === "en_attente" && <Badge def={["À valider", "warn"]} />}
-                        {c.statut === "rejete" && <><Badge def={["Rejeté", "bad"]} /><br /><span className="muted">{c.motif}</span></>}
-                      </td>
-                      <td className="actions">
-                        {c.statut === "valide" && <button className="small" onClick={() => run(() => telechargerRecu(c.id))}>Reçu PDF</button>}
-                        {c.bordereau_path && <button className="small" onClick={() => openBordereau(c.bordereau_path)}>Bordereau</button>}
-                        {c.statut === "valide" && <button className="small danger" onClick={() => annuler(c.id)}>Annuler</button>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : <p className="muted">Aucun encaissement.</p>}
-          </div>
+          {st.data.encs.length ? (
+            <div className="lignes">
+              {st.data.encs.map((c) => (
+                <div className="ligne" key={c.id}>
+                  <div className="ligne-top">
+                    <div>{c.numero_recu ? <b>{c.numero_recu}</b> : <span className="muted">Sans n° de reçu</span>}</div>
+                    {c.statut === "valide" && <Badge def={["Validé", "ok"]} />}
+                    {c.statut === "en_attente" && <Badge def={["À valider", "warn"]} />}
+                    {c.statut === "rejete" && <Badge def={["Rejeté", "bad"]} />}
+                  </div>
+                  <div className="ligne-mid">
+                    <span className="ligne-montant">{fcfa(c.montant)}</span>
+                    <span className="muted">{TYPE[c.tranches.frais.type]} T{c.tranches.numero} · {fdate(c.date_paiement)}</span>
+                  </div>
+                  {(c.mode_paiement || c.reference_banque) && <div className="muted">{[c.mode_paiement ? modeLabel(c.mode_paiement) : "", c.reference_banque || ""].filter(Boolean).join(" · ")}</div>}
+                  {c.statut === "rejete" && c.motif && <div className="muted">Motif : {c.motif}</div>}
+                  <div className="actions">
+                    {c.statut === "valide" && <button className="small" onClick={() => run(() => telechargerRecu(c.id))}>Reçu PDF</button>}
+                    {c.bordereau_path && <button className="small" onClick={() => openBordereau(c.bordereau_path)}>Bordereau</button>}
+                    {c.statut === "valide" && <button className="small danger" onClick={() => annuler(c.id)}>Annuler</button>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : <p className="muted">Aucun encaissement.</p>}
         </>
       )}
       <div className="fiche-danger">
