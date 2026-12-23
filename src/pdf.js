@@ -11,6 +11,37 @@ const todayIso = () => isoLocal(new Date());
 const dlongJour = (d) => new Date(iso(d)).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const slug = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "");
 
+
+// Téléchargement robuste : jsPDF.save() échoue dans certains navigateurs intégrés (WhatsApp, Facebook, Instagram…) et sur certains iPhone.
+// 1) feuille de partage native (mobile)  2) lien de téléchargement  3) ouverture dans un nouvel onglet en dernier recours.
+async function enregistrer(doc, nom) {
+  const blob = doc.output("blob");
+  try {
+    const f = new File([blob], nom, { type: "application/pdf" });
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (mobile && navigator.canShare && navigator.canShare({ files: [f] })) {
+      await navigator.share({ files: [f], title: nom });
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return; // l'utilisateur a fermé la feuille de partage
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nom;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (e) {
+    window.open(url, "_blank");
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent);
+  if (inApp) window.open(url, "_blank");
+}
+
 const BLEU = [11, 61, 145];
 const objet = (type, numero) =>
   type === "inscription" ? "Frais d'inscription" : type === "rattrapage" ? "Frais de rattrapage" : `Frais de scolarité - tranche ${numero}`;
@@ -167,7 +198,7 @@ export async function recuPdf(r) {
   doc.text("Pour vérifier l'authenticité de ce reçu : " + r.verifUrl, W / 2, 283, { align: "center" });
   doc.text("(saisir le n° de reçu et le nom de l'étudiant)", W / 2, 287, { align: "center" });
 
-  doc.save(`Recu_${slug(r.numero_recu)}.pdf`);
+  await enregistrer(doc, `Recu_${slug(r.numero_recu)}.pdf`);
 }
 
 // ---- Attestation d'inscription ----
@@ -227,7 +258,7 @@ export async function attestationPdf(a) {
   doc.setTextColor(120, 130, 150);
   doc.text(`Attestation éditée le ${dlong(todayIso())} - ${ECOLE.nom}`, W / 2, 287, { align: "center" });
 
-  doc.save(`Attestation_${slug(a.matricule || a.nom)}.pdf`);
+  await enregistrer(doc, `Attestation_${slug(a.matricule || a.nom)}.pdf`);
 }
 
 // ---- Attestation de réussite de niveau ----
@@ -329,7 +360,7 @@ export async function attestationNiveauPdf(a) {
   doc.text(`Référence : ${ref}`, 25, ys + 35);
   centre("Document délivré à l'intéressé(e) pour servir et valoir ce que de droit.", H - 17);
 
-  doc.save(`Attestation_niveau_${slug(a.niveau)}_${slug(a.matricule || a.nom)}.pdf`);
+  await enregistrer(doc, `Attestation_niveau_${slug(a.niveau)}_${slug(a.matricule || a.nom)}.pdf`);
 }
 
 // ---- Invitation à l'examen de passage (Abschlusstest) ----
@@ -414,7 +445,7 @@ export async function invitationExamenPdf(a) {
   doc.text(`Fait à ${ECOLE.ville}, le ${dlong(todayIso())}`, W - 15, ys, { align: "right" });
   doc.setFont("helvetica", "bold");
   doc.text(ECOLE.direction, W - 50, ys + 10, { align: "center" });
-  doc.save(`Invitation_examen_${slug(a.niveau)}_${slug(a.matricule || a.nom)}.pdf`);
+  await enregistrer(doc, `Invitation_examen_${slug(a.niveau)}_${slug(a.matricule || a.nom)}.pdf`);
 }
 
 // ---- Note de rappel d'échéance (une page par étudiant) ----
@@ -524,7 +555,8 @@ export async function notesPdf(items, titre = "") {
     if (i) doc.addPage();
     noteUnePage(doc, logo, it);
   });
-  doc.save(
+  await enregistrer(
+    doc,
     items.length === 1
       ? `Note_echeance_${slug(items[0].nom)}.pdf`
       : `Notes_echeance_${titre ? slug(titre) + "_" : ""}${items.length}_etudiants.pdf`
@@ -639,5 +671,5 @@ export async function releveNotesPdf(a) {
   doc.setFontSize(7.5); doc.setTextColor(170, 170, 170);
   doc.text(`REISETÜR 237 Language Center | Abschlussprüfung Deutsch ${a.niveau}${epreuve ? " | " + epreuve : ""}${jr || jmy ? " | " + (jr || jmy) : ""}`, 105, 269.2, { align: "center" });
 
-  doc.save(`Releve_${slug(a.niveau)}_${slug(a.nom)}.pdf`);
+  await enregistrer(doc, `Releve_${slug(a.niveau)}_${slug(a.nom)}.pdf`);
 }
