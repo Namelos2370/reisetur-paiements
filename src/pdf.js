@@ -125,6 +125,9 @@ function signature(doc, y) {
 }
 
 // ---- Reçu de paiement ----
+// Reçus dont l'imputation a été corrigée (les reçus eux-mêmes ne sont jamais modifiés en base) : un filigrane l'indique.
+const RECUS_RECTIFIES = new Set(["RT237-2026-0071", "RT237-2026-0108", "RT237-2026-0112"]);
+
 export async function recuPdf(r) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
@@ -198,6 +201,19 @@ export async function recuPdf(r) {
   doc.text("Pour vérifier l'authenticité de ce reçu : " + r.verifUrl, W / 2, 283, { align: "center" });
   doc.text("(saisir le n° de reçu et le nom de l'étudiant)", W / 2, 287, { align: "center" });
 
+  if (RECUS_RECTIFIES.has(r.numero_recu)) {
+    doc.saveGraphicsState();
+    doc.setGState(new doc.GState({ opacity: 0.13 }));
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(54);
+    doc.setTextColor(180, 35, 24);
+    doc.text("REÇU RECTIFIÉ", 105, 160, { align: "center", angle: 35 });
+    doc.restoreGraphicsState();
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(9);
+    doc.setTextColor(180, 35, 24);
+    doc.text("Reçu rectifié : l'imputation des frais a été corrigée. Montant, date et mode de paiement sont inchangés.", 105, 280, { align: "center" });
+  }
   await enregistrer(doc, `Recu_${slug(r.numero_recu)}.pdf`);
 }
 
