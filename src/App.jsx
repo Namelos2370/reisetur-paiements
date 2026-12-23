@@ -10,6 +10,7 @@ import Verifier from "./pages/Verifier.jsx";
 import Journal from "./pages/Journal.jsx";
 import Controle from "./pages/Controle.jsx";
 import Examens from "./pages/Examens.jsx";
+import Notes from "./pages/Notes.jsx";
 import Relances from "./pages/Relances.jsx";
 import Exports from "./pages/Exports.jsx";
 import PublicVerifier from "./pages/PublicVerifier.jsx";
@@ -29,6 +30,7 @@ const TABS = [
 const MENU = [
   ["relances", "Relances et notes"],
   ["examens", "Examens"],
+  ["notes", "Saisie des notes"],
   ["controle", "Contrôle des données"],
   ["exports", "Exports Excel"],
   ["verifier", "Vérifier un reçu"],
@@ -138,6 +140,7 @@ function Shell({ onLogout }) {
         {tab === "etudiants" && <Etudiants onEncaisser={goEncaisser} />}
         {tab === "relances" && <Relances onEncaisser={goEncaisser} />}
         {tab === "examens" && <Examens />}
+        {tab === "notes" && <Notes />}
         {tab === "controle" && <Controle onGo={go} />}
         {tab === "exports" && <Exports />}
         {tab === "verifier" && <Verifier />}

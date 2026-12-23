@@ -370,3 +370,9 @@ html, body { overflow-x: clip; }
 .etu-tout { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0; }
 .etu-tout input, .etu-check { width: 18px; height: 18px; padding: 0; flex: none; accent-color: var(--brand); }
 @media (max-width: 640px) { .etu-bar { top: 108px; } }
+
+/* ---- Saisie des notes ---- */
+.notes-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.notes-grid label { font-size: .78rem; margin: 0 0 4px; }
+.notes-grid input { padding: 10px 8px; text-align: center; }
+@media (max-width: 640px) { .notes-grid { grid-template-columns: repeat(3, 1fr); } }

@@ -14,10 +14,10 @@ const slug = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/
 
 // Téléchargement robuste : jsPDF.save() échoue dans certains navigateurs intégrés (WhatsApp, Facebook, Instagram…) et sur certains iPhone.
 // 1) feuille de partage native (mobile)  2) lien de téléchargement  3) ouverture dans un nouvel onglet en dernier recours.
-async function enregistrer(doc, nom) {
-  const blob = doc.output("blob");
+let collecteur = null; // quand il est actif, les PDF sont rassemblés (pour un ZIP) au lieu d'être téléchargés un par un
+async function livrer(blob, nom, type = "application/pdf") {
   try {
-    const f = new File([blob], nom, { type: "application/pdf" });
+    const f = new File([blob], nom, { type });
     const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     if (mobile && navigator.canShare && navigator.canShare({ files: [f] })) {
       await navigator.share({ files: [f], title: nom });
@@ -40,6 +40,28 @@ async function enregistrer(doc, nom) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   const inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|MicroMessenger|; wv\)/i.test(navigator.userAgent);
   if (inApp) window.open(url, "_blank");
+}
+async function enregistrer(doc, nom) {
+  const blob = doc.output("blob");
+  if (collecteur) { collecteur.push({ nom, blob }); return; }
+  await livrer(blob, nom);
+}
+
+// Génère plusieurs PDF d'un coup et les livre dans un seul fichier ZIP. Chaque tâche appelle une fonction *Pdf habituelle.
+export async function zipDe(taches, nomZip) {
+  const { default: JSZip } = await import("jszip");
+  collecteur = [];
+  try {
+    for (const t of taches) await t();
+    const zip = new JSZip();
+    const vus = {};
+    collecteur.forEach((f) => { vus[f.nom] = (vus[f.nom] || 0) + 1; zip.file(vus[f.nom] > 1 ? f.nom.replace(/\.pdf$/, `_${vus[f.nom]}.pdf`) : f.nom, f.blob); });
+    const blob = await zip.generateAsync({ type: "blob" });
+    collecteur = null;
+    await livrer(blob, nomZip, "application/zip");
+  } finally {
+    collecteur = null;
+  }
 }
 
 const BLEU = [11, 61, 145];
@@ -688,4 +710,80 @@ export async function releveNotesPdf(a) {
   doc.text(`REISETÜR 237 Language Center | Abschlussprüfung Deutsch ${a.niveau}${epreuve ? " | " + epreuve : ""}${jr || jmy ? " | " + (jr || jmy) : ""}`, 105, 269.2, { align: "center" });
 
   await enregistrer(doc, `Releve_${slug(a.niveau)}_${slug(a.nom)}.pdf`);
+}
+
+
+// ---- Récapitulatif des résultats d'une classe (A4 paysage) ----
+export async function recapResultatsPdf({ titre, date, modules, lignes }) {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape", compress: true });
+  const W = doc.internal.pageSize.getWidth();
+  doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(...BLEU);
+  doc.text(`${ECOLE.nom} — Récapitulatif des résultats`, 15, 18);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(70, 80, 100);
+  doc.text(`${titre}${date ? " · examen du " + dlong(date) : ""}`, 15, 25);
+  doc.setDrawColor(...BLEU); doc.setLineWidth(0.7); doc.line(15, 28, W - 15, 28);
+  const cols = [["Rang", 14], ["Candidat", 60], ...modules.map((m) => [m, 21]), ["Total", 22], ["%", 15], ["Mention", 30], ["Résultat", 22]];
+  let x = 15, y = 37;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(255, 255, 255);
+  doc.setFillColor(...BLEU); doc.rect(15, y - 5, cols.reduce((n, c) => n + c[1], 0), 8, "F");
+  cols.forEach(([l, w]) => { doc.text(l, x + 2, y); x += w; });
+  doc.setTextColor(20, 32, 51); y += 8;
+  lignes.forEach((r, i) => {
+    if (y > 192) { doc.addPage(); y = 20; }
+    if (i % 2) { doc.setFillColor(244, 246, 251); doc.rect(15, y - 5, cols.reduce((n, c) => n + c[1], 0), 7.5, "F"); }
+    x = 15;
+    const cells = [String(r.rang ?? "-"), r.nom, ...modules.map((m) => (r.pts[m] != null ? fpts(r.pts[m]) : "-")), fpts(r.total), Math.round(r.pct) + " %", r.mention || "-", r.statut === "reussi" ? "Réussi" : "Échec"];
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
+    cells.forEach((c, k) => {
+      if (k === cols.length - 1) { doc.setFont("helvetica", "bold"); doc.setTextColor(...(r.statut === "reussi" ? [18, 128, 92] : [180, 35, 24])); }
+      doc.text(String(c).slice(0, 38), x + 2, y);
+      x += cols[k][1];
+    });
+    doc.setTextColor(20, 32, 51);
+    y += 7.5;
+  });
+  doc.setFontSize(8.5); doc.setTextColor(110, 120, 140);
+  doc.text(`Édité le ${dlong(todayIso())} — ${ECOLE.nom}`, 15, 203);
+  await enregistrer(doc, `Recap_resultats_${slug(titre)}.pdf`);
+}
+
+// ---- Rapport mensuel (A4 portrait) ----
+export async function rapportMensuelPdf({ mois, encaisse, nb, parMode, parClasse, resteTotal }) {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
+  const W = doc.internal.pageSize.getWidth();
+  entete(doc, await loadLogo());
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(20, 32, 51);
+  doc.text("RAPPORT MENSUEL", W / 2, 54, { align: "center" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(12); doc.setTextColor(70, 80, 100);
+  doc.text(mois, W / 2, 61, { align: "center" });
+  const kpi = [["Encaissé dans le mois", money(encaisse)], ["Paiements validés", String(nb)], ["Reste à payer (tous étudiants actifs)", money(resteTotal)]];
+  let y = 74;
+  kpi.forEach(([k, v]) => {
+    doc.setFillColor(231, 238, 251); doc.roundedRect(15, y, W - 30, 14, 2, 2, "F");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(11); doc.setTextColor(70, 80, 100); doc.text(k, 20, y + 9);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...BLEU); doc.text(v, W - 20, y + 9, { align: "right" });
+    y += 18;
+  });
+  const tableau = (titre, entetes, rows) => {
+    y += 4;
+    if (y > 240) { doc.addPage(); y = 20; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(20, 32, 51); doc.text(titre, 15, y); y += 3;
+    doc.setDrawColor(...BLEU); doc.setLineWidth(0.5); doc.line(15, y, W - 15, y); y += 6;
+    doc.setFontSize(9.5); doc.setTextColor(100, 112, 130);
+    entetes.forEach((h, i) => doc.text(h, i === 0 ? 15 : W - 15 - (entetes.length - 1 - i) * 38, y, { align: i === 0 ? "left" : "right" }));
+    y += 6; doc.setFont("helvetica", "normal"); doc.setTextColor(20, 32, 51); doc.setFontSize(10.5);
+    rows.forEach((r) => {
+      if (y > 275) { doc.addPage(); y = 20; }
+      r.forEach((c, i) => doc.text(String(c), i === 0 ? 15 : W - 15 - (r.length - 1 - i) * 38, y, { align: i === 0 ? "left" : "right" }));
+      doc.setDrawColor(221, 227, 238); doc.setLineWidth(0.2); doc.line(15, y + 2.5, W - 15, y + 2.5);
+      y += 7;
+    });
+  };
+  tableau("Encaissements par mode de paiement", ["Mode", "Paiements", "Montant"], parMode.map((m) => [m.label, m.nb, money(m.montant)]));
+  tableau("Par classe", ["Classe", "Étudiants", "Encaissé", "Reste dû"], parClasse.map((c) => [c.classe, c.etudiants, money(c.encaisse), money(c.reste)]));
+  doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(110, 120, 140);
+  doc.text(`Édité le ${dlong(todayIso())}. Étudiants suspendus de la comptabilité exclus du reste à payer.`, 15, 290);
+  await enregistrer(doc, `Rapport_mensuel_${slug(mois)}.pdf`);
 }

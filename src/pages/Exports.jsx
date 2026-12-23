@@ -187,12 +187,46 @@ export default function Exports() {
     notify("Export par mois téléchargé.");
   });
 
+  const rapportPdf = () => run(async () => {
+    const [encs, trs, etus] = await Promise.all([
+      chargerEncaissements(),
+      q(sb.from("v_tranches").select("etudiant_classe,solde,a_valider").eq("suspendu", false)),
+      q(sb.from("etudiants").select("id,classe").eq("suspendu", false)),
+    ]);
+    const du = encs.filter((c) => c.date_paiement.startsWith(mois));
+    if (!du.length) return notify(`Aucun encaissement validé en ${moisLabel(mois)}.`, true);
+    const modes = {};
+    du.forEach((c) => { const k = modeLabel(c.mode_paiement); (modes[k] ||= { label: k, nb: 0, montant: 0 }); modes[k].nb++; modes[k].montant += c.montant; });
+    const cl = {};
+    const ligne = (c) => (cl[c || "Sans classe"] ||= { classe: c || "Sans classe", etudiants: 0, encaisse: 0, reste: 0 });
+    etus.forEach((e) => { ligne(e.classe).etudiants++; });
+    du.forEach((c) => { ligne(c.classe).encaisse += c.montant; });
+    let resteTotal = 0;
+    trs.forEach((t) => { const r = Math.max((t.solde || 0) - (t.a_valider || 0), 0); ligne(t.etudiant_classe).reste += r; resteTotal += r; });
+    const { rapportMensuelPdf } = await import("../pdf.js");
+    await rapportMensuelPdf({
+      mois: moisLabel(mois), encaisse: du.reduce((n, c) => n + c.montant, 0), nb: du.length,
+      parMode: Object.values(modes).sort((a, b) => b.montant - a.montant),
+      parClasse: Object.values(cl).sort((a, b) => a.classe.localeCompare(b.classe)), resteTotal,
+    });
+    notify("Rapport mensuel téléchargé.");
+  });
+
   return (
     <>
       <h2>Exports Excel</h2>
       <p className="muted">
         Les montants « payés » ne comptent que les paiements validés ; les paiements en attente de validation sont indiqués à part (« À valider »).
       </p>
+
+      <div className="card">
+        <h3 style={{ marginTop: 0 }}>Rapport mensuel (PDF)</h3>
+        <p className="muted">Encaissé, modes de paiement, étudiants et reste à payer par classe, pour le mois choisi.</p>
+        <div className="row">
+          <input type="month" value={mois} onChange={(e) => setMois(e.target.value)} />
+          <div><button className="primary" disabled={busy} onClick={rapportPdf}>Télécharger le rapport PDF</button></div>
+        </div>
+      </div>
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Global</h3>
