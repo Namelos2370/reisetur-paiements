@@ -545,8 +545,8 @@ export default function PublicSituation() {
               </div>
               {cal?.examen && (
                 <div className="sit-row recu">
-                  <div><b>Invitation à l'examen de passage</b><div className="muted">{res.reste > 0 ? `Disponible une fois tes frais réglés (reste ${res.reste.toLocaleString("fr-FR")} FCFA)` : `Examen du ${fdate(cal.examen)}${res.passage?.heure_sprechen ? ` · Sprechen à ${res.passage.heure_sprechen}` : ""}`}</div></div>
-                  <button className="small" disabled={res.reste > 0 || pdfBusy === "invit"} onClick={invitation}>{pdfBusy === "invit" ? "…" : res.reste > 0 ? "Frais à régler" : "Télécharger"}</button>
+                  <div><b>Invitation à l'examen de passage</b><div className="muted">{res.reste > 0 && !res.invitation_autorisee ? `Disponible une fois tes frais réglés (reste ${res.reste.toLocaleString("fr-FR")} FCFA)` : `Examen du ${fdate(cal.examen)}${res.passage?.heure_sprechen ? ` · Sprechen à ${res.passage.heure_sprechen}` : ""}`}</div></div>
+                  <button className="small" disabled={(res.reste > 0 && !res.invitation_autorisee) || pdfBusy === "invit"} onClick={invitation}>{pdfBusy === "invit" ? "…" : res.reste > 0 && !res.invitation_autorisee ? "Frais à régler" : "Télécharger"}</button>
                 </div>
               )}
               {bloque && (
