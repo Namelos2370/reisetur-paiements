@@ -4,7 +4,7 @@ import { echeancesDepuisDebut, fcfa, fdate, GLOBAL, modeLabel, STAT, TYPE, today
 import { Badge, Loading, Modal, useAction, useLoad, useToast } from "../components/ui.jsx";
 import { HistoriqueEtudiant } from "./Journal.jsx";
 import ImportEtudiants from "../components/ImportEtudiants.jsx";
-import { telechargerRecu, waLink, waNumber } from "../data.js";
+import { telechargerRecu, messageRecu, waLink, waNumber } from "../data.js";
 import { ECOLE } from "../config.js";
 
 const NIVEAUX = ["A1", "A2", "B1", "B2", "C1"];
@@ -310,6 +310,14 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser, pag
       onChanged();
     });
   };
+  const envoyerRecuWhatsApp = (c) => {
+    let tel = etudiant.telephone;
+    if (!waNumber(tel)) {
+      tel = window.prompt(`Numéro WhatsApp de ${etudiant.nom} (ex. 690123456) :`);
+      if (!waNumber(tel)) return;
+    }
+    window.open(waLink(tel, messageRecu({ nom: etudiant.nom, numero_recu: c.numero_recu, montant: c.montant, objet: `${TYPE[c.tranches.frais.type]}, tranche ${c.tranches.numero}`, date: c.date_paiement })), "_blank", "noopener");
+  };
   const basculerInvitation = () => {
     const autoriser = !etudiant.invitation_autorisee;
     run(async () => {
@@ -596,6 +604,7 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser, pag
                   {c.statut === "rejete" && c.motif && <div className="muted">Motif : {c.motif}</div>}
                   <div className="actions">
                     {c.statut === "valide" && <button className="small" onClick={() => run(() => telechargerRecu(c.id))}>Reçu PDF</button>}
+                    {c.statut === "valide" && c.numero_recu && <button className="small" onClick={() => envoyerRecuWhatsApp(c)}>📲 WhatsApp</button>}
                     {c.bordereau_path && <button className="small" onClick={() => openBordereau(c.bordereau_path)}>Bordereau</button>}
                     {c.statut === "valide" && <button className="small danger" onClick={() => annuler(c.id)}>Annuler</button>}
                   </div>

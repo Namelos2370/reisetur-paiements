@@ -108,6 +108,20 @@ export function messageWhatsApp(s) {
   );
 }
 
+// Message WhatsApp de confirmation d'un paiement (le PDF se télécharge dans l'espace de l'étudiant)
+export function messageRecu({ nom, numero_recu, montant, objet, date, reste }) {
+  return (
+    `✅ *${ECOLE.nom}* — Confirmation de paiement\n\n` +
+    `Bonjour ${nom},\n\n` +
+    `Nous confirmons la réception de ton paiement de *${fcfa(montant)}*${objet ? ` (${objet})` : ""}${date ? ` le ${dcourt(date)}` : ""}.\n` +
+    `N° de reçu : *${numero_recu}*\n` +
+    (reste > 0 ? `Reste à payer sur cette échéance : ${fcfa(reste)}\n` : "") +
+    `\nTon reçu officiel est téléchargeable dans ton espace étudiant : ${window.location.origin}/situation\n` +
+    `Vérification du reçu : ${window.location.origin}/verifier?n=${encodeURIComponent(numero_recu)}\n\n` +
+    `Merci !\n${ECOLE.direction}`
+  );
+}
+
 export const waLink = (tel, message) => `https://wa.me/${waNumber(tel)}?text=${encodeURIComponent(message)}`;
 
 // Note un rappel envoyé (sans bloquer l'envoi si la table n'existe pas encore)

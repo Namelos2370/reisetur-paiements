@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { sb, q, avecMode } from "../supabase.js";
 import { fcfa, fdate, today, TYPE } from "../utils.js";
 import { ChampsMode, Loading, useAction, useLoad, useToast, Icone } from "../components/ui.jsx";
-import { telechargerRecu } from "../data.js";
+import { telechargerRecu, messageRecu, waLink, waNumber } from "../data.js";
 
 export default function Encaisser({ preselect }) {
   const notify = useToast();
@@ -10,7 +10,7 @@ export default function Encaisser({ preselect }) {
   // Seuls les étudiants qui ont encore un solde à payer (hors paiements déjà en attente de validation) sont proposés
   const etus = useLoad(async () => {
     const [liste, trs] = await Promise.all([
-      q(sb.from("etudiants").select("id,nom,niveau,matricule").order("nom")),
+      q(sb.from("etudiants").select("id,nom,niveau,matricule,telephone").order("nom")),
       q(sb.from("v_tranches").select("etudiant_id,solde,a_valider").gt("solde", 0)),
     ]);
     const aPayer = new Set(trs.filter((t) => t.solde - t.a_valider > 0).map((t) => t.etudiant_id));
@@ -93,6 +93,16 @@ export default function Encaisser({ preselect }) {
     });
   };
 
+  const envoyerWhatsApp = (r) => {
+    let tel = r.etudiant.telephone;
+    if (!waNumber(tel)) {
+      tel = window.prompt(`Numéro WhatsApp de ${r.etudiant.nom} (ex. 690123456) :`);
+      if (!waNumber(tel)) return;
+    }
+    const reste = Math.max((r.tranche.solde || 0) - r.montant, 0);
+    window.open(waLink(tel, messageRecu({ nom: r.etudiant.nom, numero_recu: r.numero_recu, montant: r.montant, objet: `${TYPE[r.tranche.type]}, tranche ${r.tranche.numero}`, date: r.date_paiement, reste })), "_blank", "noopener");
+  };
+
   if (!etus.data) return <Loading state={etus} />;
 
   return (
@@ -111,6 +121,7 @@ export default function Encaisser({ preselect }) {
           <div className="actions">
             <button className="small" onClick={() => navigator.clipboard?.writeText(last.numero_recu).then(() => notify("Numéro copié."))}>Copier le numéro</button>
             <button className="small primary" disabled={busy} onClick={() => run(() => telechargerRecu(last.id))}>Reçu PDF</button>
+            <button className="small" onClick={() => envoyerWhatsApp(last)}>📲 Envoyer par WhatsApp</button>
           </div>
         </div>
       )}
