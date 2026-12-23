@@ -702,27 +702,52 @@ export default function Etudiants({ onEncaisser }) {
       </div>
 
       {!list.length && <p className="muted">Aucun étudiant.</p>}
-      {list.map((e) => (
-        <div className="card" key={e.id}>
-          <div className="between">
-            <div>
-              <b style={{ fontSize: "1.1rem" }}>{e.nom}</b> <Badge>{e.niveau}</Badge>{e.classe && <> <Badge>{e.classe}</Badge></>}{e.suspendu && <> <Badge def={["Suspendu", "neutral"]} /></>}{e.invitation_autorisee && <> <Badge def={["Invitation débloquée", "neutral"]} /></>}
-              <br /><span className="muted"><b>{e.matricule}</b> · {e.telephone || "Pas de téléphone"}</span>
+      <div className="etu-grid">
+        {list.map((e) => {
+          const fr = byE[e.id] || [];
+          const du = fr.reduce((n, f) => n + (f.montant_total || 0), 0);
+          const paye = fr.reduce((n, f) => n + (f.paye || 0), 0);
+          const att = fr.reduce((n, f) => n + (f.a_valider || 0), 0);
+          const reste = fr.reduce((n, f) => n + Math.max((f.solde || 0) - (f.a_valider || 0), 0), 0);
+          const pct = du > 0 ? Math.min(100, Math.round((paye / du) * 100)) : 0;
+          const k = etat(e);
+          const statut = { sans: ["Aucun frais", "neutral"], impayes: ["Reste à payer", "bad"], avalider: ["À valider", "warn"], soldes: ["Soldé", "ok"] }[k];
+          const initiales = (e.nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase();
+          return (
+            <div className={"etu-card" + (e.suspendu ? " susp" : "")} key={e.id} role="button" tabIndex={0} onClick={() => ouvrir(e)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), ouvrir(e))}>
+              <div className="etu-top">
+                <div className="etu-av" aria-hidden="true">{initiales}</div>
+                <div className="etu-id">
+                  <b>{e.nom}</b>
+                  <span className="muted">{e.matricule} · {e.telephone || "Pas de téléphone"}</span>
+                </div>
+                <Badge def={statut} />
+              </div>
+              <div className="etu-tags">
+                <Badge>{e.niveau}</Badge>
+                {e.classe && <Badge>{e.classe}</Badge>}
+                {e.suspendu && <Badge def={["Suspendu", "neutral"]} />}
+                {e.resultats_bloques && <Badge def={["Résultats bloqués", "bad"]} />}
+                {e.invitation_autorisee && <Badge def={["Invitation débloquée", "ok"]} />}
+              </div>
+              {fr.length ? (
+                <>
+                  <div className="etu-fin">
+                    <span><span className="muted">Payé</span> <b>{fcfa(paye)}</b> <span className="muted">/ {fcfa(du)}</span></span>
+                    <span className={reste > 0 ? "etu-reste" : "etu-ok"}>{reste > 0 ? "Reste " + fcfa(reste) : "✓ Réglé"}</span>
+                  </div>
+                  <div className="mini-bar"><i style={{ width: pct + "%" }} /></div>
+                  {att > 0 && <span className="muted">{fcfa(att)} en attente de validation</span>}
+                </>
+              ) : <span className="muted">Aucun frais défini.</span>}
+              <div className="actions" onClick={(ev) => ev.stopPropagation()}>
+                <button className="small" onClick={() => ouvrir(e)}>Ouvrir la fiche</button>
+                <button className="small primary" onClick={() => onEncaisser(e.id)}>＋ Encaisser</button>
+              </div>
             </div>
-            <div className="actions">
-              <button className="small" onClick={() => ouvrir(e)}>Détails</button>
-              <button className="small primary" onClick={() => onEncaisser(e.id)}>Encaisser</button>
-            </div>
-          </div>
-          {(byE[e.id] || []).map((f) => (
-            <p key={f.id} style={{ margin: "12px 0 0" }}>
-              {TYPE[f.type]} : {fcfa(f.paye)} / {fcfa(f.montant_total)} <Badge def={GLOBAL[f.statut_global]} />
-              {f.a_valider > 0 && <span className="muted"> · {fcfa(f.a_valider)} à valider</span>}
-            </p>
-          ))}
-          {!byE[e.id] && <p className="muted" style={{ margin: "12px 0 0" }}>Aucun frais défini.</p>}
-        </div>
-      ))}
+          );
+        })}
+      </div>
 
     </>
   );
