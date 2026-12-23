@@ -432,11 +432,43 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
 
   return (
     <Modal onClose={onClose}>
-      <div className="between">
-        <h2>{etudiant.nom} <Badge>{etudiant.niveau}</Badge>{etudiant.resultats_bloques && <> <Badge def={["Résultats bloqués", "bad"]} /></>}{etudiant.classe && <> <Badge>{etudiant.classe}</Badge></>}</h2>
+      <div className="fiche-head">
+        <div className="fiche-avatar" aria-hidden="true">{(etudiant.nom || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]).join("").toUpperCase()}</div>
+        <div className="fiche-id">
+          <h2>{etudiant.nom}</h2>
+          <div className="fiche-meta">
+            <span className="fiche-mat">{etudiant.matricule}</span>
+            <Badge>{etudiant.niveau}</Badge>
+            {etudiant.classe && <Badge>{etudiant.classe}</Badge>}
+            {etudiant.suspendu && <Badge def={["Suspendu (compta)", "neutral"]} />}
+            {etudiant.resultats_bloques && <Badge def={["Résultats bloqués", "bad"]} />}
+            {etudiant.invitation_autorisee && <Badge def={["Invitation débloquée", "ok"]} />}
+          </div>
+        </div>
         <button className="small" onClick={onClose}>Fermer</button>
       </div>
-      <p className="muted"><b>{etudiant.matricule}</b> · {etudiant.telephone || "Pas de téléphone"}{etudiant.email ? ` · ${etudiant.email}` : ""}{etudiant.ville ? ` · ${etudiant.ville}` : ""}</p>
+      <div className="fiche-contact">
+        <span>📞 {etudiant.telephone || "—"}</span>
+        <span>✉️ {etudiant.email || "—"}</span>
+        <span>📍 {etudiant.ville || "—"}</span>
+      </div>
+      {st.data && (() => {
+        const trs = st.data.trs || [];
+        const du = trs.reduce((n, t) => n + (t.montant_du || 0), 0);
+        const paye = trs.reduce((n, t) => n + (t.paye || 0), 0);
+        const att = trs.reduce((n, t) => n + (t.a_valider || 0), 0);
+        const reste = trs.reduce((n, t) => n + Math.max((t.solde || 0) - (t.a_valider || 0), 0), 0);
+        const pct = du > 0 ? Math.min(100, Math.round((paye / du) * 100)) : 100;
+        return (
+          <div className="fiche-kpis">
+            <div className="kpi"><span>Total dû</span><b>{fcfa(du)}</b></div>
+            <div className="kpi ok"><span>Payé</span><b>{fcfa(paye)}</b></div>
+            <div className={"kpi " + (reste > 0 ? "bad" : "ok")}><span>Reste à payer</span><b>{fcfa(reste)}</b></div>
+            {att > 0 && <div className="kpi warn"><span>À valider</span><b>{fcfa(att)}</b></div>}
+            <div className="kpi-bar" title={pct + " % réglé"}><i style={{ width: pct + "%" }} /></div>
+          </div>
+        );
+      })()}
       {edit && (
         <form className="card" onSubmit={enregistrerEdit}>
           <h3 style={{ marginTop: 0 }}>Modifier les informations</h3>
@@ -465,23 +497,34 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
           <button className="small" onClick={renouveler}>Nouveau code</button>
         </p>
       )}
-      <div className="actions">
-        {!edit && <button className="small" onClick={ouvrirEdit}>Modifier les informations</button>}
-        <button className={"small" + (etudiant.resultats_bloques ? " primary" : "")} disabled={busy} onClick={basculerBlocage}>{etudiant.resultats_bloques ? "Débloquer les résultats" : "Bloquer les résultats (frais dus)"}</button>
-        <button className={"small" + (etudiant.suspendu ? " primary" : "")} disabled={busy} onClick={basculerSuspension}>{etudiant.suspendu ? "Réintégrer en comptabilité" : "Suspendre (comptabilité)"}</button>
-        <button className={"small" + (etudiant.invitation_autorisee ? " primary" : "")} disabled={busy} onClick={basculerInvitation} title="Permet à l'étudiant de télécharger son invitation à l'examen même s'il reste des frais à payer">{etudiant.invitation_autorisee ? "Invitation débloquée ✓ (reverrouiller)" : "Débloquer l'invitation à l'examen"}</button>
-        {onEncaisser && <button className="small primary" onClick={() => { onClose(); onEncaisser(etudiant.id); }}>＋ Encaisser un paiement</button>}
-        {etudiant.niveau !== "C1" && <button className="small" onClick={() => setPassage(true)}>Passer au niveau supérieur</button>}
+      <div className="fiche-actions">
+        {onEncaisser && <button className="primary" onClick={() => { onClose(); onEncaisser(etudiant.id); }}>＋ Encaisser un paiement</button>}
+        {!edit && <button onClick={ouvrirEdit}>✏️ Modifier les informations</button>}
+        {etudiant.niveau !== "C1" && <button onClick={() => setPassage(true)}>⬆️ Niveau supérieur</button>}
+      </div>
+      <div className="fiche-etats">
+        <div className="etat">
+          <div><b>Résultats</b><span className="muted">{etudiant.resultats_bloques ? "Masqués dans l'espace étudiant (frais dus)" : "Visibles dans l'espace étudiant"}</span></div>
+          <button className={"small" + (etudiant.resultats_bloques ? " primary" : "")} disabled={busy} onClick={basculerBlocage}>{etudiant.resultats_bloques ? "Débloquer" : "Bloquer"}</button>
+        </div>
+        <div className="etat">
+          <div><b>Comptabilité</b><span className="muted">{etudiant.suspendu ? "Suspendu : frais exclus du tableau de bord et des relances" : "Actif : frais comptés partout"}</span></div>
+          <button className={"small" + (etudiant.suspendu ? " primary" : "")} disabled={busy} onClick={basculerSuspension}>{etudiant.suspendu ? "Réintégrer" : "Suspendre"}</button>
+        </div>
+        <div className="etat">
+          <div><b>Invitation à l'examen</b><span className="muted">{etudiant.invitation_autorisee ? "Téléchargeable même avec un reste dû" : "Téléchargeable une fois les frais réglés"}</span></div>
+          <button className={"small" + (etudiant.invitation_autorisee ? " primary" : "")} disabled={busy} onClick={basculerInvitation}>{etudiant.invitation_autorisee ? "Reverrouiller" : "Débloquer"}</button>
+        </div>
       </div>
 
       {!st.data ? <Loading state={st} /> : (
         <>
           {st.data.parcours.length > 1 && (
-            <p className="muted">Parcours : {st.data.parcours.map((p) => `${p.niveau}${p.classe ? ` (${p.classe})` : ""}`).join(" → ")}</p>
+            <p className="fiche-parcours">Parcours : {st.data.parcours.map((p) => `${p.niveau}${p.classe ? ` (${p.classe})` : ""}`).join(" → ")}</p>
           )}
           <Resultats etudiant={etudiant} />
 
-          <h3>Tranches</h3>
+          <h3 className="fiche-titre">Échéancier</h3>
           <div className="tablewrap">
             {st.data.trs.length ? (
               <table>
@@ -518,11 +561,11 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
             </form>
           )}
 
-          <h3>Définir de nouveaux frais (2 tranches)</h3>
+          <h3 className="fiche-titre">Définir de nouveaux frais (2 tranches)</h3>
           <p className="muted" style={{ marginTop: 0 }}>Si des frais de même nature existent déjà pour ce niveau et qu'aucun paiement n'y est rattaché, ils sont remplacés par les nouveaux.</p>
           <NouveauxFrais etudiantId={etudiant.id} niveau={etudiant.niveau} onCreated={refresh} />
 
-          <h3>Encaissements</h3>
+          <h3 className="fiche-titre">Encaissements</h3>
           <div className="tablewrap">
             {st.data.encs.length ? (
               <table>
@@ -551,7 +594,7 @@ export function Detail({ etudiant: initial, onClose, onChanged, onEncaisser }) {
           </div>
         </>
       )}
-      <div style={{ marginTop: 24, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
+      <div className="fiche-danger">
         <button className="small danger" disabled={busy} onClick={supprimerEtudiant}>Supprimer cet étudiant</button>
         <span className="muted" style={{ marginLeft: 10 }}>Possible seulement s'il n'a aucun paiement enregistré.</span>
       </div>
